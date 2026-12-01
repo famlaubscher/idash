@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>iDash — iRacing Overlay Suite</title>
+<meta name="description" content="Voll konfigurierbare iRacing-Overlays — multiclass-tauglich, frei zusammenstellbar, mit Track Engineer für akustische Brems-Cues." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="iDash — iRacing Overlay Suite" />
+<meta property="og:description" content="Standings, Relative, Wind, Fuel & mehr. Voll konfigurierbar, multiclass-tauglich, mit Track Engineer." />
+<meta property="og:image" content="standings.png" />
+<meta name="theme-color" content="#D04F33" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0c10; --panel:#15181e; --border:#23282f;
+    --t1:#eceef1; --t2:#a9aeb6; --t3:#6b7280; --accent:#D04F33; --blue:#4A8EC4; --green:#2fd07f;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:
+      radial-gradient(1100px 480px at 12% -8%, rgba(208,79,51,.15), transparent 60%),
+      radial-gradient(1100px 520px at 92% 2%, rgba(74,142,196,.15), transparent 60%),
+      var(--bg);
+    color:var(--t1); font-family:'Inter Tight',system-ui,sans-serif; -webkit-font-smoothing:antialiased;
+  }
+  .stripe{height:6px;display:flex;}.stripe span{flex:1;}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 30px 34px;}
+
+  header{display:flex;align-items:center;gap:16px;padding:28px 0 6px;}
+  .logo{width:54px;height:54px;border-radius:13px;background:var(--accent);display:flex;align-items:center;justify-content:center;
+    font-style:italic;font-weight:800;font-size:28px;color:#fff;box-shadow:0 8px 24px rgba(208,79,51,.4);}
+  .word{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1;}
+  .word .i{color:var(--accent);} .word .d{color:var(--blue);} .word .s{color:var(--t3);font-size:18px;font-weight:600;}
+  .sub{font-size:11px;letter-spacing:.22em;color:var(--t3);margin-top:7px;}
+  .live{margin-left:auto;display:flex;align-items:center;gap:7px;background:rgba(47,208,127,.12);padding:7px 14px;border-radius:22px;}
+  .live i{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);display:inline-block;}
+  .live span{font-size:12px;font-weight:600;color:var(--green);letter-spacing:.04em;}
+
+  .hero{font-size:27px;line-height:1.34;font-weight:600;margin:22px 0 4px;max-width:880px;}
+  .hero b{color:var(--accent);font-weight:700;} .hero u{text-decoration:none;color:var(--blue);font-weight:700;}
+  .heroSub{font-size:14.5px;color:var(--t2);max-width:780px;margin-bottom:24px;}
+
+  .gallery{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;}
+  .card{background:#0c0e13;border:1px solid var(--border);border-radius:14px;padding:12px;
+    box-shadow:0 14px 38px rgba(0,0,0,.38);display:flex;flex-direction:column;}
+  .imgbox{height:228px;display:flex;align-items:center;justify-content:center;}
+  .imgbox img{max-height:228px;max-width:500px;object-fit:scale-down;border-radius:8px;display:block;}
+  .cap{display:flex;align-items:center;gap:9px;margin-top:12px;padding:0 2px;}
+  .dot{width:9px;height:9px;border-radius:50%;}
+  .cap .nm{font-size:13.5px;font-weight:700;} .cap .ds{font-size:11.5px;color:var(--t3);margin-left:auto;}
+  .badge{font-size:9px;font-weight:700;background:var(--accent);color:#fff;padding:2px 7px;border-radius:5px;letter-spacing:.05em;}
+
+  .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:24px;}
+  .chip{background:var(--panel);border:1px solid var(--border);border-radius:11px;padding:10px 15px;font-size:13px;color:var(--t2);display:flex;align-items:center;gap:9px;}
+  .chip b{color:var(--t1);font-weight:600;} .chip .k{color:var(--blue);font-size:16px;}
+
+  footer{margin-top:26px;padding-top:16px;border-top:1px solid var(--border);
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+  footer .l{font-size:13px;color:var(--t3);} footer .l b{color:var(--t1);}
+  footer .r{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t3);}
+</style>
+</head>
+<body>
+  <div class="stripe"><span style="background:var(--accent)"></span><span style="background:#9B62B0"></span><span style="background:var(--blue)"></span></div>
+  <div class="wrap">
+    <header>
+      <div class="logo">i</div>
+      <div>
+        <div class="word"><span class="i">i</span><span class="d">Dash</span> <span class="s">Overlay-Suite</span></div>
+        <div class="sub">FÜR iRACING · OBS-READY · SELF-UPDATING</div>
+      </div>
+      <div class="live"><i></i><span>LIVE TELEMETRY</span></div>
+    </header>
+
+    <div class="hero">Renn-Overlays, die <b>du</b> zusammenstellst — <u>multiclass-tauglich</u>, frei konfigurierbar, in Echtzeit.</div>
+    <div class="heroSub">Spalten per Drag sortieren, Header &amp; Footer mit beliebigen Daten füllen, Anzeige-Fenster pro Klasse einstellen — und mit dem neuen Track Engineer nach Gehör fahren.</div>
+
+    <div class="gallery">
+      <div class="card">
+        <div class="imgbox"><img src="standings.png" alt="Standings"></div>
+        <div class="cap"><span class="dot" style="background:var(--blue)"></span><span class="nm">Standings</span><span class="ds">Multiclass · Leader + Fenster</span></div>
+      </div>
+      <div class="card">
+        <div class="imgbox"><img src="relative.png" alt="Relative"></div>
+        <div class="cap"><span class="dot" style="background:var(--accent)"></span><span class="nm">Relative</span><span class="ds">Vor/hinter dir</span></div>
+      </div>
+      <div class="card">
+        <div class="imgbox"><img src="wind.png" alt="Wind & Environment"></div>
+        <div class="cap"><span class="dot" style="background:var(--green)"></span><span class="nm">Wind &amp; Env</span><span class="ds">Wind · Temp · Nässe</span></div>
+      </div>
+      <div class="card">
+        <div class="imgbox"><img src="strategy.png" alt="Fuel Calculator"></div>
+        <div class="cap"><span class="dot" style="background:#8B5CF6"></span><span class="nm">Fuel Calculator</span><span class="ds">Sprit &amp; Stint</span></div>
+      </div>
+      <div class="card">
+        <div class="imgbox"><img src="hud.png" alt="Digital Dash"></div>
+        <div class="cap"><span class="dot" style="background:#f0b429"></span><span class="nm">Digital Dash</span><span class="ds">Speed · Gang · Pedale</span></div>
+      </div>
+      <div class="card">
+        <div class="imgbox"><img src="coaching.png" alt="Track Engineer"></div>
+        <div class="cap"><span class="dot" style="background:var(--accent)"></span><span class="nm">Track Engineer</span><span class="badge">NEU</span></div>
+      </div>
+    </div>
+
+    <div class="chips">
+      <div class="chip"><span class="k">⚙</span><b>Voll konfigurierbar</b></div>
+      <div class="chip"><span class="k">🎧</span><b>Track Engineer</b> — Audio-Cues</div>
+      <div class="chip"><span class="k">▦</span>OBS Browser Source</div>
+      <div class="chip"><span class="k">⟳</span>Auto-Update</div>
+      <div class="chip"><span class="k">◧</span>Hell- &amp; Dunkel-Theme</div>
+    </div>
+
+    <footer>
+      <div class="l"><b>iDash</b> — die Overlay-Suite für iRacing</div>
+      <div class="r">made for sim racers</div>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>Fuel Calc</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0;
+      background: transparent;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #e5e7eb;
+      overflow: hidden;
+      visibility: hidden;
+    }
+    body {
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-start;
+      padding: 4px 4px 16px 4px;
+    }
+
+    /* ── Root card ─────────────────────────────────────────────────── */
+    .fuel-wrapper {
+      display: inline-block;
+      position: relative;
+      transform-origin: top left;
+    }
+    .fuel-root {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      padding: 10px 16px;
+      border-radius: 14px;
+      background: rgba(0,0,0,var(--card-bg-alpha,0.80));
+      min-width: 440px;
+      position: relative;
+    }
+    .fuel-root.edit-mode { outline: 2px solid rgba(248,113,113,0.9); }
+
+    /* ── "Wrong Setup": Quali-Setup versehentlich im Rennen ──────────
+       Roter Rahmen AUSSEN um die Karte + Badge oben mittig. Absichtlich laut:
+       das ist der Moment, in dem man noch reagieren kann (Setup wechseln /
+       nachtanken), wenige Runden spaeter ist das Rennen gelaufen.
+       outline statt border: kein Layout-Sprung beim Ein-/Ausblenden, und in
+       Chromium/QtWebEngine folgt es dem border-radius. Glow zusaetzlich, damit
+       es auch vor hellem Streckenbild auffaellt. */
+    .fuel-root.setup-warn {
+      outline: 3px solid #e0392f;
+      box-shadow: 0 0 22px -2px rgba(224,57,47,.75);
+    }
+
+    /* Tendenz am LABEL "Laps in Race", nicht am Wert: kleine Pfeile, die man
+       im Vorbeischauen mitnimmt, ohne dass sie die Zeile dominieren. Zwei
+       Pfeile = deutliche Abweichung (>= 1 Runde), einer = leichte. Die genaue
+       Zahl steht im Tooltip — im Rennen zaehlt die Richtung. */
+    .laps-trend {
+      font-size: calc(9px * var(--font-scale, 1));
+      letter-spacing: -1px;
+      margin-left: 4px;
+      vertical-align: 1px;
+    }
+    .setup-warn-badge {
+      position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
+      z-index: 6; display: none; white-space: nowrap; pointer-events: none;
+      background: #e0392f; color: #fff;
+      font-size: 11px; font-weight: 800; letter-spacing: .08em;
+      padding: 2px 12px; border-radius: 9px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.5);
+    }
+    .fuel-root.setup-warn .setup-warn-badge { display: block; }
+
+    /* ── Rows ──────────────────────────────────────────────────────── */
+    .grid {
+      display: grid;
+      align-items: end;
+      column-gap: 18px;
+      padding: 7px 0;
+    }
+    .grid-top {
+      /* Fuel | Laps | PIT (mittig in dieser Spalte) | Clock */
+      grid-template-columns: auto auto 1fr auto;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .grid-mid {
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .grid-bot {
+      grid-template-columns: 1fr;
+      padding-bottom: 2px;
+    }
+
+    /* ── Last-Zeile: letzte Runden nebeneinander ───────────────────── */
+    .last-row { display: flex; align-items: flex-end; gap: 18px; }
+    /* Historie (-1..-n) füllt die Restbreite und verteilt sich gleichmäßig,
+       damit die Verbrauchswerte nicht aneinanderkleben */
+    .last-history { display: flex; align-items: flex-end; flex: 1;
+      justify-content: space-between; gap: 18px; }
+    .lap-chip { display: flex; flex-direction: column; }
+    /* neueste Runde optisch von der Historie abtrennen */
+    .lap-chip.now { padding-right: 16px; margin-right: 8px;
+      border-right: 1px solid rgba(255,255,255,0.14); }
+    .lap-chip .ago {
+      font-size: calc(9.5px * var(--font-scale, 1)); letter-spacing: 0.08em; color: #6b7280;
+      margin-bottom: 2px; font-variant-numeric: tabular-nums;
+    }
+    .lap-chip .val { font-size: calc(22px * var(--font-scale, 1)); color: #9ca3af; }
+    .lap-chip.now .val { color: #f5c451; }   /* neueste Runde = amber */
+    .lap-chip .trend { font-size: calc(12px * var(--font-scale, 1)); margin-left: 2px; }
+
+    /* ── Cell / label / value ──────────────────────────────────────── */
+    .cell { min-width: 0; }
+    .lbl {
+      text-transform: uppercase;
+      letter-spacing: 0.11em;
+      font-size: calc(11px * var(--font-scale, 1));
+      font-weight: 600;
+      color: #e5e7eb;
+      margin-bottom: 3px;
+      white-space: nowrap;
+    }
+    .lbl.blue  { color: #5aa2f0; }
+    .lbl.amber { color: #f5c451; }
+    .val {
+      font-size: calc(26px * var(--font-scale, 1));
+      line-height: 1.0;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      font-family: "Consolas", "SF Mono", Menlo, monospace;
+      color: #f3f4f6;
+      white-space: nowrap;
+    }
+    .unit { font-size: calc(13px * var(--font-scale, 1)); color: #9ca3af; margin-left: 3px; font-weight: 600; }
+
+    /* row accents on the dot/decimal */
+    .dot-blue  { color: #5aa2f0; }
+    .dot-amber { color: #f5c451; }
+
+    /* ── PIT badge ─────────────────────────────────────────────────── */
+    /* PIT mittig in der flexiblen Spalte zwischen Laps in Race und Clock */
+    .cell-pit { justify-self: center; align-self: center; }
+    .pit-badge {
+      font-size: calc(14px * var(--font-scale, 1)); font-weight: 800; letter-spacing: 0.14em;
+      padding: 4px 12px; border-radius: 7px;
+      border: 1.5px solid rgba(255,255,255,0.18);
+      color: #4b5563; background: rgba(255,255,255,0.03);
+      transition: all 0.15s;
+    }
+    .pit-badge.active {
+      color: #0b0e14; background: #f5c451;
+      border-color: #f5c451;
+      box-shadow: 0 0 10px rgba(245,196,81,0.5);
+    }
+
+    /* ── Clock / Restzeit ──────────────────────────────────────────── */
+    .cell-clock { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+    .cell-clock .lbl { text-align: right; }
+    .clock-block { display: flex; flex-direction: column; align-items: flex-end; }
+    .val.clock { font-size: calc(26px * var(--font-scale, 1)); font-weight: 700; }
+    .val.time-left { font-size: calc(26px * var(--font-scale, 1)); font-weight: 700; color: #e5e7eb; }
+
+    /* ── Resizer ───────────────────────────────────────────────────── */
+    .fuel-resizer {
+      position: absolute; top: auto; right: -5px; bottom: -5px;
+      width: 16px; height: 16px; cursor: nwse-resize; border-radius: 4px;
+      background: linear-gradient(135deg, transparent 40%,
+        rgba(255,255,255,.85) 40%, rgba(255,255,255,.85) 55%, transparent 55%,
+        transparent 68%, rgba(255,255,255,.85) 68%, rgba(255,255,255,.85) 83%, transparent 83%);
+      opacity: 0; pointer-events: none; transition: opacity 0.15s;
+    }
+    .fuel-wrapper.edit-mode .fuel-resizer { opacity: 0.9; pointer-events: auto; }
+
+    /* ── Colour helpers ────────────────────────────────────────────── */
+    .good { color: #4ade80; }
+    .warn { color: #facc15; }
+    .bad  { color: #f97373; }
+    /* ── Reserve-Spalte (klickbar) ──────────────────────────────────── */
+    .cell-reserve { justify-self: center; }
+    .cell-reserve .lbl { text-align: center; }
+    .reserve-ctl { display: flex; align-items: center; gap: 11px; justify-content: center; }
+    .rbtn {
+      width: calc(24px * var(--font-scale, 1)); height: calc(24px * var(--font-scale, 1));
+      display: flex; align-items: center; justify-content: center;
+      border: 1px solid rgba(255,255,255,0.16); border-radius: 6px;
+      background: rgba(255,255,255,0.05); color: #cbd5e1;
+      font-size: calc(16px * var(--font-scale, 1)); font-weight: 600;
+      cursor: pointer; user-select: none; transition: background .12s, transform .06s;
+    }
+    .rbtn:hover  { background: rgba(255,255,255,0.12); }
+    .rbtn:active { transform: scale(0.92); }
+    .rbtn.plus       { border-color: rgba(90,162,240,0.5); background: rgba(90,162,240,0.18); color: #93c5fd; }
+    .rbtn.plus:hover { background: rgba(90,162,240,0.30); }
+    .val.rval { font-size: calc(20px * var(--font-scale, 1)); }
+  </style>
+</head>
+<body>
+<div id="strategy-wrapper" class="fuel-wrapper">
+  <div id="strategy-root" class="fuel-root">
+    <div class="setup-warn-badge" id="setup-warn-badge">WRONG SETUP</div>
+
+    <!-- ── Row 1: Fuel Level | Laps in Race | PIT (mittig dazw.) | Clock ── -->
+    <div class="grid grid-top">
+      <div class="cell">
+        <div class="lbl">Fuel Level</div>
+        <div class="val" id="fuel-level">--.-<span class="unit">L</span></div>
+      </div>
+      <div class="cell">
+        <div class="lbl">Laps in Race<span class="laps-trend" id="laps-trend"></span></div>
+        <div class="val" id="laps-in-race">--</div>
+      </div>
+      <div class="cell cell-pit">
+        <div class="pit-badge" id="pit-badge">PIT</div>
+      </div>
+      <div class="cell cell-clock">
+        <div class="clock-block" data-col="clock">
+          <div class="lbl">Clock 24h</div>
+          <div class="val clock" id="clock">--:--</div>
+        </div>
+        <div class="clock-block" data-col="time_remaining">
+          <div class="lbl">Restzeit</div>
+          <div class="val time-left" id="time-remaining">-:--:--</div>
+        </div>
+        <div class="clock-block" data-col="stint_time">
+          <div class="lbl">Stint-Zeit</div>
+          <div class="val time-left" id="stint-time">-:--:--</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Row 2: Average | Laps Remain | Refuel | Fuel at End ── -->
+    <div class="grid grid-mid">
+      <div class="cell">
+        <div class="lbl blue">Average</div>
+        <div class="val" id="avg-fuel">--.-<span class="unit">L</span></div>
+      </div>
+      <div class="cell">
+        <div class="lbl blue">Laps Remain</div>
+        <div class="val" id="laps-remain">--.-</div>
+      </div>
+      <div class="cell">
+        <div class="lbl blue">Refuel</div>
+        <div class="val" id="refuel">--.-<span class="unit">L</span></div>
+      </div>
+      <div class="cell">
+        <div class="lbl blue">Fuel at End</div>
+        <div class="val" id="fuel-end">--.-<span class="unit">L</span></div>
+      </div>
+    </div>
+
+    <!-- ── Row 3: Last (letzte Runden nebeneinander) ── -->
+    <div class="grid grid-bot">
+      <div class="cell">
+        <div class="lbl amber">Last</div>
+        <div class="last-row" id="last-row">
+          <div class="lap-chip now"><div class="val">--.-<span class="unit">L</span></div></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /fuel-root -->
+  <div id="strategy-resizer" class="fuel-resizer"></div>
+</div><!-- /fuel-wrapper -->
+
+<script src="overlay-persistence.js"></script>
+<script>
+  const _wsHost = (location.hostname && location.hostname !== 'localhost') ? location.hostname : '127.0.0.1';
+  const WS_URL = `ws://${_wsHost}:8765`;
+  const OFFLINE_MODE = false;
+
+  const $ = id => document.getElementById(id);
+
+  const fuelLevelEl = $("fuel-level");
+  const lapsRaceEl  = $("laps-in-race");
+  const lapsTrendEl = $("laps-trend");
+  const pitBadgeEl  = $("pit-badge");
+  const clockEl     = $("clock");
+  const timeRemainEl= $("time-remaining");
+  const stintTimeEl = $("stint-time");
+  const avgFuelEl   = $("avg-fuel");
+  const lapsRemainEl= $("laps-remain");
+  const refuelEl    = $("refuel");
+  const fuelEndEl   = $("fuel-end");
+  const lastRowEl   = $("last-row");
+
+  const persist = createOverlayPersistence('strategy');
+
+  let socket = null;
+  let reconnectTimer = null;
+  let fuelScale = 1;
+  let lastGoodFuel = null;   // letzter gültiger Tankstand (>0), gegen 0/Dropouts
+  let isResizing = false, resizeStartX = 0, startScale = 1, baseWidth = null;
+
+  // Position + Scale wiederherstellen
+  window.addEventListener('DOMContentLoaded', () => {
+    const saved = persist.restore();
+    if (saved !== null) {
+      fuelScale = saved;
+      const w = $('strategy-wrapper');
+      if (w) w.style.transform = `scale(${fuelScale})`;
+    }
+  });
+
+  // ── Helpers ───────────────────────────────────────────────────────
+  function fmtL(v, dec) {
+    return Number.isFinite(v)
+      ? `${v.toFixed(dec)}<span class="unit">L</span>`
+      : `--.-<span class="unit">L</span>`;
+  }
+  function fmtNum(v, dec) {
+    return Number.isFinite(v) ? v.toFixed(dec) : (dec > 0 ? "--.-" : "--");
+  }
+  function fmtHMS(sec) {
+    if (!Number.isFinite(sec) || sec < 0) return "-:--:--";
+    const s = Math.floor(sec);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const ss = s % 60;
+    return `${h}:${String(m).padStart(2,"0")}:${String(ss).padStart(2,"0")}`;
+  }
+  function setColor(el, cls) {
+    el.classList.remove("good", "warn", "bad");
+    if (cls) el.classList.add(cls);
+  }
+
+  // ── Clock (lokale Uhrzeit, 24h) ───────────────────────────────────
+  function tickClock() {
+    const d = new Date();
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    if (clockEl) clockEl.textContent = `${hh}:${mm}`;
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
+
+  // ── Edit / resize ─────────────────────────────────────────────────
+  window.setEditMode = function(e) {
+    $("strategy-root")?.classList.toggle("edit-mode", !!e);
+    $("strategy-wrapper")?.classList.toggle("edit-mode", !!e);
+  };
+  $("strategy-resizer")?.addEventListener("mousedown", e => {
+    isResizing = true; resizeStartX = e.clientX; startScale = fuelScale;
+    const r = $("strategy-wrapper").getBoundingClientRect();
+    baseWidth = r.width / fuelScale;
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", stopResize);
+    e.preventDefault();
+  });
+  function onMove(e) {
+    if (!isResizing) return;
+    fuelScale = Math.max(0.5, Math.min(2.5, startScale + (e.clientX - resizeStartX) / baseWidth));
+    $("strategy-wrapper").style.transform = `scale(${fuelScale})`;
+    persist.setScale(fuelScale);
+  }
+  function stopResize() {
+    if (!isResizing) return;
+    isResizing = false;
+    persist.saveScale(fuelScale);
+    document.removeEventListener("mousemove", onMove);
+    document.removeEventListener("mouseup", stopResize);
+  }
+
+  // ── Main update ───────────────────────────────────────────────────
+  // "Wrong Setup": roter Rahmen + Badge, wenn im Rennen offensichtlich noch das
+  // Quali-Setup geladen ist (Server: strategy_helper._check_setup_warning).
+  // Der Tooltip nennt den Grund — im Overlay selbst ist kein Platz dafuer.
+  function updateSetupWarn(w) {
+    const root = $("strategy-root");
+    if (!root) return;
+    const on = !!(w && typeof w === "object");
+    root.classList.toggle("setup-warn", on);
+    if (!on) { root.title = ""; return; }
+    const name = w.setup ? ` (${w.setup})` : "";
+    root.title = w.reason === "quali"
+      ? `Noch das Quali-Setup geladen${name}`
+      : `Tank reicht nur ${w.laps ?? "?"} Runden — Quali-Setup?${name}`;
+  }
+
+  function apply(payload) {
+    if (!payload || typeof payload !== "object") return;
+    const s = payload.strategy || payload;
+    updateSetupWarn(s.setup_warn);
+
+    // FuelLevel kann aus iRacing Müll sein, wenn man nicht im Auto sitzt
+    // (Garage/Spectate/Replay): >500 L oder 0. Müll/0 -> letzten guten Wert
+    // halten (deckt auch Payload-Replay ab, das die Builder umgeht), sonst "--".
+    let fuel = s.fuel_level ?? null;
+    if (!Number.isFinite(fuel) || fuel < 0.05 || fuel > 500) {
+      fuel = (lastGoodFuel != null) ? lastGoodFuel : null;
+    } else {
+      lastGoodFuel = fuel;
+    }
+    // LAPS IN RACE = absolute GESAMT-Renndistanz (fraktional), NICHT die Restrunden.
+    // Am Grid z.B. 11.66, nach 5 Runden 12.02 -> Rennen hat eine Runde gewonnen.
+    const lapsInRace = s.race_laps_total  ?? null;
+    const avg        = s.avg_fuel_per_lap ?? null;
+    const lapsRemain = s.laps_remaining   ?? null;
+    // Refuel spiegelt die iRacing-Blackbox "Add" (PitSvFuel = fuel_add_setting)
+    // — exakt die Menge, die beim nächsten Stopp wirklich getankt wird (iRacings
+    // Auto-Fuel rechnet das mit Margin selbst). Fallback auf unsere Berechnung
+    // nur, wenn iRacing gar keinen Add-Wert liefert (Feld nicht lesbar).
+    const addSet = s.fuel_add_setting;
+    const refuel = Number.isFinite(addSet)
+                 ? addSet
+                 : (s.refuel_next_stop ?? s.refuel_to_end ?? null);
+    const fuelEnd    = s.fuel_at_end      ?? null;
+    const last       = s.last_lap_fuel    ?? null;
+    const history    = s.fuel_history     ?? null;
+    const timeRemain = s.time_remaining   ?? null;
+    const stintTime  = s.stint_time_left  ?? null;
+    const onPit      = !!(s.on_pit ?? payload.on_pit);
+
+    // Row 1
+    if (fuelLevelEl) fuelLevelEl.innerHTML = fmtL(fuel, 1);
+    if (lapsRaceEl) lapsRaceEl.textContent = Number.isFinite(lapsInRace) ? lapsInRace.toFixed(2) : "--";
+    // Tendenz gegen die Planungsgrundlage als kleine Pfeile am Label:
+    // laeuft das Rennen schneller als angenommen, kommen Runden dazu -> mehr
+    // Sprit. Unter einer halben Runde ist es Rauschen und bleibt aus.
+    if (lapsTrendEl) {
+      const tr = s.race_laps_trend;
+      const a  = Number.isFinite(tr) ? Math.abs(tr) : 0;
+      if (a >= 0.5) {
+        lapsTrendEl.textContent = (tr > 0 ? "▲" : "▼").repeat(a >= 1.0 ? 2 : 1);
+        lapsTrendEl.className   = "laps-trend " + (tr > 0 ? "bad" : "good");
+      } else {
+        lapsTrendEl.textContent = "";
+        lapsTrendEl.className   = "laps-trend";
+      }
+      lapsTrendEl.title = Number.isFinite(tr)
+        ? (a < 0.5 ? "Rennen läuft wie geplant"
+           : tr > 0 ? `${tr.toFixed(1)} Runden MEHR als geplant — Sprit prüfen`
+                    : `${a.toFixed(1)} Runden weniger als geplant`)
+        : "";
+    }
+    if (pitBadgeEl)  pitBadgeEl.classList.toggle("active", onPit);
+    if (timeRemainEl) timeRemainEl.textContent = fmtHMS(timeRemain);
+    if (stintTimeEl)  stintTimeEl.textContent  = fmtHMS(stintTime);
+
+    // Row 2
+    if (avgFuelEl)   avgFuelEl.innerHTML = fmtL(avg, 2);
+
+    if (lapsRemainEl) {
+      lapsRemainEl.textContent = fmtNum(lapsRemain, 1);
+      setColor(lapsRemainEl,
+        Number.isFinite(lapsRemain)
+          ? (lapsRemain <= 1.5 ? "bad" : lapsRemain <= 3 ? "warn" : null)
+          : null);
+    }
+
+    if (refuelEl) refuelEl.innerHTML = fmtL(refuel, 1);
+
+    if (fuelEndEl) {
+      fuelEndEl.innerHTML = fmtL(fuelEnd, 1);
+      // bad = käme unter 0 (läuft trocken) · warn = weniger als ~1 Runde Puffer
+      setColor(fuelEndEl,
+        Number.isFinite(fuelEnd)
+          ? (fuelEnd < 0 ? "bad"
+             : (Number.isFinite(avg) && fuelEnd < avg ? "warn" : "good"))
+          : null);
+    }
+
+    // Row 3 – letzte Runden nebeneinander (Trend Push vs. Fuelsave)
+    renderLast(history, last);
+  }
+
+  function renderLast(history, lastFallback) {
+    if (!lastRowEl) return;
+    let laps = Array.isArray(history) ? history.filter(v => Number.isFinite(v)) : [];
+    laps = laps.slice(-5);                                  // letzte 5 Runden
+    if (!laps.length && Number.isFinite(lastFallback)) laps = [lastFallback];
+    if (!laps.length) {
+      lastRowEl.innerHTML = '<div class="lap-chip now"><div class="val">--.-<span class="unit">L</span></div></div>';
+      return;
+    }
+    // Neueste zuerst (links): LAST, -1, -2, … nach rechts
+    laps = laps.slice().reverse();
+    const chips = laps.map((v, i) => {
+      const isNow = i === 0;                                // 0 = neueste (links)
+      const agoLbl = isNow ? "LAST" : "-" + i;
+      let trend = "";
+      const prev = laps[i + 1];                             // ältere Runde (rechts daneben)
+      if (Number.isFinite(prev)) {
+        const d = v - prev;                                 // diese Runde ggü. der vorherigen
+        if (Math.abs(d) < 0.02)   trend = '<span class="trend" style="color:#6b7280;">▬</span>';
+        else if (d > 0)           trend = '<span class="trend" style="color:#f97373;">▲</span>';
+        else                      trend = '<span class="trend" style="color:#4ade80;">▼</span>';
+      }
+      return `<div class="lap-chip${isNow ? ' now' : ''}">
+        <div class="ago">${agoLbl}</div>
+        <div class="val">${v.toFixed(2)}<span class="unit">L</span>${trend}</div>
+      </div>`;
+    });
+    // LAST bleibt links, die Historie verteilt sich gleichmäßig über die Restbreite
+    lastRowEl.innerHTML = chips[0] +
+      (chips.length > 1 ? `<div class="last-history">${chips.slice(1).join("")}</div>` : "");
+  }
+
+  // ── Uhr / Restzeit: es wird immer NUR EINES gezeigt (entweder/oder) ─
+  let _clockMode = "clock";   // "clock" | "time_remaining" | "stint_time"
+  const _CLOCK_MODES = ["clock", "time_remaining", "stint_time"];
+  function applyClockMode() {
+    _CLOCK_MODES.forEach(m => {
+      document.querySelectorAll(`[data-col="${m}"]`).forEach(
+        e => e.style.display = (_clockMode === m) ? "" : "none");
+    });
+  }
+  window.setClockMode = function(mode) {
+    _clockMode = _CLOCK_MODES.includes(mode) ? mode : "clock";
+    applyClockMode();
+  };
+  applyClockMode();   // Default: nur die Uhr
+
+  // ── Sichtbarkeits-Modus ───────────────────────────────────────────
+  window._visibilityMode = 'race_and_replay';
+  window.setVisibilityMode = function(mode) { window._visibilityMode = mode; };
+  function _shouldShow(connected, isReplay) {
+    const m = window._visibilityMode || 'race_and_replay';
+    if (m === 'always') return true;
+    if (!connected) return false;
+    if (m === 'race_and_replay') return true;
+    if (m === 'race')   return !isReplay;
+    if (m === 'replay') return !!isReplay;
+    return true;
+  }
+
+  // ── Overlay-Konfiguration aus dem Payload ──────────────────────────
+  // Siehe relative.html: der Manager spritzt Uhr-Modus/Schrift per
+  // runJavaScript nur in seine eigenen Fenster; eine Browser-Quelle in OBS
+  // bekam das nie. Der Server liefert die Konfig jetzt als payload.ui.strategy
+  // mit. Nur bei echter Änderung anwenden.
+  let _uiSig = "";
+  function applyUiConfig(d) {
+    const u = d && d.ui && d.ui.strategy;
+    if (!u) return;
+    const sig = JSON.stringify(u);
+    if (sig === _uiSig) return;
+    _uiSig = sig;
+    if (u.clock_mode && window.setClockMode) window.setClockMode(u.clock_mode);
+    if (typeof u.font_scale === "number")
+      document.documentElement.style.setProperty("--font-scale", u.font_scale.toFixed(3));
+  }
+  function _cardAlpha(d) {   // overlay-spezifische Deckkraft schlägt den globalen Wert
+    const o = d.ui && d.ui.strategy ? d.ui.strategy.opacity : undefined;
+    return typeof o === "number" ? o : d.card_bg_alpha;
+  }
+
+  window.handleMessage = function(raw) {
+    const d = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    document.body.style.visibility = _shouldShow(d.connected, d.is_replay) ? 'visible' : 'hidden';
+    applyUiConfig(d);
+    if (window.__applyCardBgAlpha) window.__applyCardBgAlpha(_cardAlpha(d));
+    apply(d);
+  };
+
+  // ── WebSocket ─────────────────────────────────────────────────────
+  function connect() {
+    if (OFFLINE_MODE || (socket && socket.readyState === WebSocket.OPEN)) return;
+    try { socket = new WebSocket(WS_URL); } catch(e) { scheduleReconnect(); return; }
+    socket.onopen    = () => console.log("Fuel WS connected");
+    socket.onmessage = e => {
+      try {
+        const d = JSON.parse(e.data);
+        document.body.style.visibility = _shouldShow(d.connected, d.is_replay) ? 'visible' : 'hidden';
+        applyUiConfig(d);
+        if (window.__applyCardBgAlpha) window.__applyCardBgAlpha(_cardAlpha(d));
+        apply(d);
+      } catch(ex) { console.error(ex); }
+    };
+    socket.onclose = () => scheduleReconnect();
+    socket.onerror = e => console.error(e);
+  }
+  function scheduleReconnect() {
+    if (reconnectTimer) return;
+    reconnectTimer = setTimeout(() => { reconnectTimer = null; connect(); }, 1500);
+  }
+
+  if (OFFLINE_MODE) {
+    document.body.style.visibility = 'visible';
+    apply({ strategy: {
+      fuel_level: 30.8, laps_to_finish: 18.3, avg_fuel_per_lap: 3.05,
+      laps_remaining: 8.8, refuel_to_end: 18.5, fuel_at_end: 6.2,
+      last_lap_fuel: 3.10, on_pit: false, time_remaining: 5025, stint_time_left: 943,
+      fuel_history: [3.02, 3.18, 2.95, 3.07, 3.10],
+    }});
+  } else { connect(); }
+</script>
+</body>
+</html>

@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>iDash — Kamera-Regie</title>
+<style>
+  :root { --accent: #f97316; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #0d1117; }
+  body {
+    font-family: "Inter Tight", "Segoe UI", Arial, sans-serif;
+    color: #e6edf3; user-select: none; -webkit-user-select: none;
+  }
+  #panel { background: #0d1117; padding: 12px 13px 14px; min-height: 100vh; }
+  .hdr { display: flex; align-items: center; gap: 8px; margin: 0 0 9px; }
+  .hdr .title { font-size: 11px; font-weight: 800; letter-spacing: 0.10em; color: #9aa4b2; text-transform: uppercase; }
+  .hdr .dot { width: 8px; height: 8px; border-radius: 50%; background: #d0453b; margin-left: auto; box-shadow: 0 0 0 2px rgba(0,0,0,0.25); }
+  .hdr .dot.ok { background: #2fd07f; }
+
+  .lbl { font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; color: #6e7681; text-transform: uppercase; margin: 8px 0 4px; }
+
+  select#cam-select {
+    width: 100%; appearance: none;
+    background: rgba(255,255,255,0.06) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2 4l4 4 4-4' stroke='%239aa4b2' stroke-width='1.6' fill='none' stroke-linecap='round'/></svg>") no-repeat right 10px center;
+    border: 1px solid rgba(255,255,255,0.14); border-radius: 9px;
+    color: #fff; font-size: 14px; font-weight: 600; padding: 9px 28px 9px 11px; cursor: pointer;
+  }
+  select#cam-select:hover { border-color: rgba(249,115,22,0.5); }
+  select#cam-select option { background: #161b22; color: #e6edf3; }
+
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  button.btn {
+    appearance: none; border: 1px solid rgba(255,255,255,0.13);
+    background: rgba(255,255,255,0.05); color: #cbd5e1;
+    border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; line-height: 1;
+    padding: 8px 10px; min-width: 34px; transition: background .08s, border-color .08s, color .08s;
+  }
+  button.btn:hover  { background: rgba(249,115,22,0.14); border-color: rgba(249,115,22,0.45); color: #fff; }
+  button.btn:active { transform: scale(0.96); }
+  button.btn.wide { flex: 1; }
+  button.btn.on { background: rgba(249,115,22,0.22); border-color: var(--accent); color: #fff; }
+
+  .transport { display: flex; align-items: center; gap: 6px; }
+  .transport button { font-size: 15px; padding: 9px 11px; }
+  #speed-badge {
+    margin-left: auto; font-size: 12px; font-weight: 700; color: #e6edf3;
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 7px; padding: 5px 9px; min-width: 58px; text-align: center;
+  }
+
+  #scrub-wrap { margin-top: 9px; }
+  input#scrub { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  #scrub-time { font-size: 11px; color: #8b949e; text-align: right; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  #hint { color: #8b949e; font-size: 12px; padding: 6px 2px; }
+  #drv-name {
+    flex: 1; text-align: center; font-size: 13px; font-weight: 600; color: #e6edf3;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+</head>
+<body>
+<div id="panel">
+  <div class="hdr">
+    <span class="title">Kamera-Regie</span>
+    <span class="dot" id="conn-dot" title="Verbindung"></span>
+  </div>
+
+  <select id="cam-select"><option>—</option></select>
+  <div id="hint" style="display:none;">Keine Kameradaten — läuft iRacing?</div>
+
+  <div class="lbl">Fahrer</div>
+  <div class="row" style="align-items:center; flex-wrap:nowrap;">
+    <button class="btn" id="drv-prev" title="Vorheriger Fahrer">◀</button>
+    <span id="drv-name">—</span>
+    <button class="btn" id="drv-next" title="Nächster Fahrer">▶</button>
+  </div>
+
+  <div class="lbl">Ziel</div>
+  <div class="row">
+    <button class="btn wide" data-target="leader">Leader</button>
+    <button class="btn wide" data-target="exciting">Auto-Regie</button>
+    <button class="btn wide" data-target="incident">Incident</button>
+  </div>
+
+  <div class="lbl">Wiedergabe</div>
+  <div class="transport">
+    <button class="btn" data-search="to_start" title="Zum Anfang">⏮</button>
+    <button class="btn" id="btn-rew"  title="Zurückspulen">⏪</button>
+    <button class="btn" id="btn-play" title="Play / Pause">▶</button>
+    <button class="btn" id="btn-ff"   title="Vorspulen">⏩</button>
+    <button class="btn" data-search="to_end" title="Zum Ende">⏭</button>
+    <span id="speed-badge">—</span>
+  </div>
+
+  <div class="row" style="margin-top:6px;">
+    <button class="btn wide" data-search="prev_lap">◁ Runde</button>
+    <button class="btn wide" data-search="next_lap">Runde ▷</button>
+    <button class="btn wide" data-search="prev_incident">◁ Vorfall</button>
+    <button class="btn wide" data-search="next_incident">Vorfall ▷</button>
+  </div>
+  <div class="row" style="margin-top:6px;">
+    <button class="btn wide" data-search="prev_frame">◀ Frame</button>
+    <button class="btn wide" data-search="next_frame">Frame ▶</button>
+    <button class="btn wide" id="btn-slow">½× Slow</button>
+  </div>
+
+  <div id="scrub-wrap" style="display:none;">
+    <input id="scrub" type="range" min="0" max="1000" value="0" step="1">
+    <div id="scrub-time">0:00 / 0:00</div>
+  </div>
+</div>
+
+<script>
+  const _host = (location.hostname && location.hostname !== "localhost") ? location.hostname : "127.0.0.1";
+  const WS_URL = `ws://${_host}:8765`;
+  let socket = null, reconnectTimer = null;
+  let groupsSig = "", activeGroup = null;
+  let rp = { playing:null, speed:0, slow:false, frame:0, frame_end:0 };
+  let scrubbing = false, lastJump = 0;
+
+  const $ = id => document.getElementById(id);
+
+  function send(action, extra) {
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    socket.send(JSON.stringify({ cam_cmd: Object.assign({ action }, extra || {}) }));
+  }
+  const fmt = f => { const s = Math.max(0, Math.floor((f||0)/60)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; };
+
+  // ── Kamera-Dropdown ──
+  $("cam-select").onchange = (e) => { activeGroup = Number(e.target.value); send("set_group", { group: activeGroup }); };
+
+  // ── Fahrer vor / zurück ──
+  $("drv-prev").onclick = () => send("car", { delta: -1 });
+  $("drv-next").onclick = () => send("car", { delta: 1 });
+
+  // ── Ziel-Buttons ──
+  document.querySelectorAll("[data-target]").forEach(b => b.onclick = () => send("target", { pos: b.dataset.target }));
+  // ── Sprung-Buttons ──
+  document.querySelectorAll("[data-search]").forEach(b => b.onclick = () => send("search", { mode: b.dataset.search }));
+
+  // ── Transport ──
+  $("btn-play").onclick = () => send("speed", { value: (rp.speed && rp.speed !== 0) ? 0 : 1 });
+  $("btn-ff").onclick   = () => { const v = (rp.speed >= 1 && !rp.slow) ? Math.min(16, rp.speed * 2) : 2; send("speed", { value: v }); };
+  $("btn-rew").onclick  = () => { const v = (rp.speed <= -1) ? Math.max(-16, rp.speed * 2) : -2; send("speed", { value: v }); };
+  $("btn-slow").onclick = () => send("speed", { value: 2, slow: true });
+
+  // ── Scrubber ──
+  const scrub = $("scrub");
+  scrub.addEventListener("pointerdown", () => scrubbing = true);
+  const endScrub = () => { if (scrubbing) { scrubbing = false; send("jump", { frame: Number(scrub.value) }); } };
+  scrub.addEventListener("pointerup", endScrub);
+  scrub.addEventListener("pointercancel", endScrub);
+  scrub.addEventListener("input", () => {
+    $("scrub-time").textContent = `${fmt(Number(scrub.value))} / ${fmt(rp.frame_end)}`;
+    const now = Date.now();
+    if (now - lastJump > 90) { lastJump = now; send("jump", { frame: Number(scrub.value) }); }  // live mitspulen, gedrosselt
+  });
+
+  function renderGroups(groups) {
+    const sel = $("cam-select");
+    sel.innerHTML = "";
+    for (const g of groups) {
+      const o = document.createElement("option");
+      o.value = g.num; o.textContent = g.name;
+      sel.appendChild(o);
+    }
+    $("hint").style.display = groups.length ? "none" : "";
+    sel.style.display = groups.length ? "" : "none";
+  }
+
+  function renderTransport() {
+    const sp = rp.speed;
+    $("btn-play").textContent = (sp && sp !== 0) ? "⏸" : "▶";
+    $("btn-slow").classList.toggle("on", !!rp.slow);
+    let txt = "—";
+    if (rp.slow)                         txt = "½×";
+    else if (sp === 0)                   txt = "⏸";
+    else if (sp !== null && sp !== undefined) txt = (sp > 0 ? "▶ " : "◀ ") + Math.abs(sp) + "×";
+    $("speed-badge").textContent = txt;
+
+    const hasReplay = Number.isFinite(rp.frame_end) && rp.frame_end > 0;
+    $("scrub-wrap").style.display = hasReplay ? "" : "none";
+    if (hasReplay) {
+      scrub.max = rp.frame_end;
+      if (!scrubbing) {
+        scrub.value = rp.frame || 0;
+        $("scrub-time").textContent = `${fmt(rp.frame)} / ${fmt(rp.frame_end)}`;
+      }
+    }
+  }
+
+  function applyCam(cam) {
+    const groups = Array.isArray(cam.groups) ? cam.groups : [];
+    const sig = groups.map(g => g.num + ":" + g.name).join("|");
+    if (sig !== groupsSig) { groupsSig = sig; renderGroups(groups); }
+    if (Number.isFinite(cam.group)) {
+      activeGroup = cam.group;
+      const sel = $("cam-select");
+      if (sel.value != String(cam.group)) sel.value = String(cam.group);
+    }
+    const c = cam.car;
+    $("drv-name").textContent = c ? ((c.pos > 0 ? "P" + c.pos + " · " : "") + (c.num ? "#" + c.num + " " : "") + (c.name || "")) : "—";
+    if (cam.replay) { rp = Object.assign(rp, cam.replay); renderTransport(); }
+  }
+
+  function handle(data) {
+    let msg; try { msg = JSON.parse(data); } catch (e) { return; }
+    if (msg.cam) applyCam(msg.cam);
+  }
+  function connect() {
+    if (socket && socket.readyState === WebSocket.OPEN) return;
+    try { socket = new WebSocket(WS_URL); } catch (e) { scheduleReconnect(); return; }
+    socket.onopen    = () => $("conn-dot").classList.add("ok");
+    socket.onmessage = (e) => handle(e.data);
+    socket.onclose   = () => { $("conn-dot").classList.remove("ok"); scheduleReconnect(); };
+    socket.onerror   = () => {};
+  }
+  function scheduleReconnect() {
+    if (reconnectTimer) return;
+    reconnectTimer = setTimeout(() => { reconnectTimer = null; connect(); }, 1200);
+  }
+  connect();
+</script>
+</body>
+</html>

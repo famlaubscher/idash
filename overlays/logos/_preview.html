@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Logo-Preview</title>
+<style>
+  body { background: #0a0a0f; color: #cbd5e1; font-family: sans-serif; padding: 20px; margin: 0; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  p.hint { font-size: 11px; color: #6b7280; margin: 0 0 18px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 14px; }
+  .item {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    width: 110px; padding: 10px 6px; border-radius: 6px;
+    background: #14141c; border: 1px solid #1f2330;
+  }
+  /* identisch zur Overlay-Darstellung (.brand-logo) */
+  .box {
+    width: 28px; height: 18px; object-fit: contain; box-sizing: border-box;
+    background: rgba(255,255,255,0.10); border-radius: 3px; padding: 1px 3px;
+  }
+  /* Zoom zur Detail-Kontrolle */
+  .zoom { width: 72px; height: 48px; object-fit: contain; }
+  .label { font-size: 11px; color: #9aa4b2; text-align: center; }
+  .file  { font-size: 9px; color: #5b6473; text-align: center; word-break: break-all; }
+  .missing { color: #f87171; font-weight: 700; font-size: 10px; }
+</style>
+</head>
+<body>
+  <h1>Car-Logo Preview</h1>
+  <p class="hint">Generiert aus derselben BRAND_LOGO-Map wie die Overlays. Obere Reihe = echte Overlay-Box (28&times;18), darunter Zoom. Rot = Datei fehlt.</p>
+  <div class="grid" id="grid"></div>
+
+<script>
+  // 1:1 wie in relative.html / standings.html
+  const BRAND_LOGO = {
+    "BMW": "bmw", "Porsche": "Porsche.png", "Ferrari": "ferrari.png",
+    "Mercedes": "mercedes", "Mercedes-AMG": "mercedes",
+    "Audi": "audi", "McLaren": "McLaren.png", "Lamborghini": "Lamborghini.png",
+    "Ford": "ford", "Chevrolet": "chevrolet.png", "Cadillac": "Cadillac.png",
+    "Acura": "acura", "Aston Martin": "Aston_Martin.png", "Toyota": "toyota",
+    "Honda": "honda", "Dallara": "dallara.png", "Oreca": "oreca",
+    "Nissan": "nissan", "Volkswagen": "volkswagen", "Hyundai": "hyundai",
+    "Kia": "kia.png", "Mazda": "Mazda.png", "Buick": "buick", "Pontiac": "pontiac",
+    "Renault": "renault", "Lotus": "lotus", "Ruf": "ruf", "Williams": "williams",
+    "Radical": "radical",
+  };
+
+  const grid = document.getElementById("grid");
+  for (const [brand, logo] of Object.entries(BRAND_LOGO)) {
+    const file = logo.includes(".") ? logo : logo + ".svg";  // gleiche Auflösung wie carMark()
+
+    const item = document.createElement("div");
+    item.className = "item";
+
+    const box = document.createElement("img");
+    box.className = "box";
+    box.src = file;
+
+    const zoom = document.createElement("img");
+    zoom.className = "zoom";
+    zoom.src = file;
+
+    const label = document.createElement("div");
+    label.className = "label";
+    label.textContent = brand;
+
+    const fileEl = document.createElement("div");
+    fileEl.className = "file";
+    fileEl.textContent = file;
+
+    // fehlende Datei sichtbar machen
+    zoom.onerror = () => {
+      zoom.style.display = "none";
+      box.style.display = "none";
+      const miss = document.createElement("div");
+      miss.className = "missing";
+      miss.textContent = "MISSING";
+      item.insertBefore(miss, label);
+    };
+
+    item.append(box, zoom, label, fileEl);
+    grid.append(item);
+  }
+</script>
+</body>
+</html>

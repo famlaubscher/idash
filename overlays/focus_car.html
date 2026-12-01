@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>Focus Car Overlay</title>
+  <style>
+  :root{
+    --text:#e6edf3; --dim:#8b949e; --dim2:#6b7280; --line:rgba(255,255,255,.08);
+    --panel:rgba(255,255,255,.04); --panel2:rgba(255,255,255,.06);
+    --pos:#4ade80; --warn:#f0b429; --cls:#3b9dd6;
+    --font:"Inter Tight","Segoe UI",system-ui,-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{margin:0;padding:0;width:100%;height:100%;background:transparent;overflow:hidden;
+    font-family:var(--font);color:var(--text);visibility:hidden;
+    display:flex;align-items:flex-start;justify-content:flex-start}
+
+  .fc-wrapper{display:inline-block;position:relative;transform-origin:top left}
+  .fc-resizer{position:absolute;right:-5px;bottom:-5px;top:auto;width:16px;height:16px;cursor:nwse-resize;border-radius:4px;
+    background:linear-gradient(135deg,transparent 40%,rgba(255,255,255,.85) 40%,rgba(255,255,255,.85) 55%,transparent 55%,
+      transparent 68%,rgba(255,255,255,.85) 68%,rgba(255,255,255,.85) 83%,transparent 83%);
+    opacity:0;pointer-events:none;transition:opacity .15s ease}
+  .fc-wrapper.edit-mode .fc-resizer{opacity:.9;pointer-events:auto}
+
+  /* ── Card ── */
+  .fc-card{width:calc(324px * var(--font-scale,1));background:rgba(0,0,0,var(--card-bg-alpha,.82));
+    border-radius:16px;overflow:hidden}
+  .fc-card.edit-mode{outline:2px solid rgba(248,113,113,.9)}
+  .fc-head{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+  .fc-num{font-size:calc(20px * var(--font-scale,1));font-weight:800;color:#fff;line-height:1;
+    padding:6px 9px;border-radius:9px;border-left:3px solid var(--cls);background:rgba(255,255,255,.06);letter-spacing:-.02em}
+  .fc-hmid{flex:1;min-width:0}
+  .fc-team{font-size:calc(15px * var(--font-scale,1));font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;
+    -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent)}
+  .fc-cls{display:flex;align-items:center;gap:7px;margin-top:2px;font-size:calc(11px * var(--font-scale,1));color:var(--dim)}
+  .fc-clsbadge{font-weight:800;color:#0b0f14;background:var(--cls);border-radius:5px;padding:1px 7px;font-size:calc(10px * var(--font-scale,1));letter-spacing:.03em}
+  .fc-live{display:flex;align-items:center;gap:5px;font-size:calc(9.5px * var(--font-scale,1));font-weight:800;letter-spacing:.08em;
+    color:#ff5a4d;background:rgba(255,90,77,.12);border:1px solid rgba(255,90,77,.4);border-radius:20px;padding:3px 9px}
+  .fc-live .dot{width:7px;height:7px;border-radius:50%;background:#ff5a4d;box-shadow:0 0 0 3px rgba(255,90,77,.18)}
+
+  .fc-lbl{font-size:calc(9.5px * var(--font-scale,1));font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--dim2);margin-bottom:6px}
+
+  /* ── Roster ── */
+  .fc-roster{padding:12px 14px}
+  .fc-mate{display:flex;align-items:center;gap:9px;padding:5px 8px;margin:0 -8px;border-radius:8px}
+  .fc-mate.active{background:linear-gradient(90deg,rgba(74,222,128,.11),rgba(74,222,128,.02));box-shadow:inset 2px 0 0 var(--pos)}
+  .fc-mdot{width:6px;height:6px;border-radius:50%;background:#39424d;flex:none}
+  .fc-mate.active .fc-mdot{background:var(--pos);box-shadow:0 0 0 3px rgba(74,222,128,.20)}
+  .fc-mname{flex:1;min-width:0;color:var(--dim);font-weight:600;font-size:calc(13.5px * var(--font-scale,1));white-space:nowrap;overflow:hidden;
+    -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 18px),transparent)}
+  .fc-mate.active .fc-mname{color:var(--text);font-weight:800}
+  .fc-mlic{display:inline-flex;align-items:center;height:16px;padding:0 5px;border-radius:4px;flex:none;
+    font-size:calc(9.5px * var(--font-scale,1));font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+  .lic-r{background:rgba(192,0,0,.9);color:#fff}
+  .lic-d{background:rgba(255,140,0,.9);color:#111}
+  .lic-c{background:rgba(220,180,0,.9);color:#111}
+  .lic-b{background:rgba(0,158,64,.9);color:#fff}
+  .lic-a{background:rgba(0,100,190,.9);color:#fff}
+  .lic-p{background:rgba(20,20,20,.95);color:#f9fafb;outline:1px solid rgba(200,200,200,.4)}
+  .fc-mir{flex:none;min-width:calc(34px * var(--font-scale,1));text-align:right;font-size:calc(11.5px * var(--font-scale,1));
+    font-weight:700;color:var(--dim);font-variant-numeric:tabular-nums}
+
+  /* ── Stats grid (Gap | Stint) ── */
+  .fc-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-top:1px solid var(--line)}
+  .fc-cell{background:rgba(0,0,0,.30);padding:9px 14px}
+  .fc-cell .k{font-size:calc(9.5px * var(--font-scale,1));font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim2)}
+  .fc-cell .v{font-size:calc(16px * var(--font-scale,1));font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px;letter-spacing:-.01em}
+  .fc-cell .v .u{font-size:calc(11px * var(--font-scale,1));font-weight:600;color:var(--dim)}
+
+  /* ── Ø 5 Runden ── */
+  .fc-avg{padding:11px 14px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .fc-arow{display:flex;align-items:baseline;justify-content:space-between;padding:2px 0}
+  .fc-arow .who{font-size:calc(13px * var(--font-scale,1));font-weight:700}
+  .fc-arow.watched .who{color:var(--cls)}
+  .fc-arow.us .who{color:var(--dim)}
+  .fc-arow .t{font-size:calc(16px * var(--font-scale,1));font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .fc-arow.us .t{color:var(--dim)}
+
+  /* ── Footer chips ── */
+  .fc-foot{display:flex;align-items:center;gap:9px;padding:10px 14px;flex-wrap:wrap;font-size:calc(11.5px * var(--font-scale,1));color:var(--dim)}
+  .fc-chip{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border-radius:20px;padding:4px 10px;color:var(--text);font-weight:600}
+  .tyre-dot{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;
+    border:2px solid #fff;font-size:calc(8.5px * var(--font-scale,1));font-weight:800;color:#fff;box-sizing:border-box}
+  .tyre-dot.wet{border-color:#3b82f6}
+  </style>
+</head>
+<body>
+  <div id="fc-wrapper" class="fc-wrapper">
+    <div id="fc-root" class="fc-card"></div>
+    <div id="fc-resizer" class="fc-resizer"></div>
+  </div>
+
+  <script src="overlay-persistence.js"></script>
+  <script>
+    const _wsHost = (location.hostname && location.hostname !== 'localhost') ? location.hostname : '127.0.0.1';
+    const WS_URL = `ws://${_wsHost}:8765`;
+
+    const root    = document.getElementById('fc-root');
+    const wrapper = document.getElementById('fc-wrapper');
+    const resizer = document.getElementById('fc-resizer');
+    const persist = createOverlayPersistence('focus_car');
+
+    let socket = null, reconnectTimer = null;
+    let scale = 1, resizing = false, startX = 0, startScale = 1, baseW = null;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const s = persist.restore();
+      if (s !== null) { scale = s; wrapper.style.transform = `scale(${scale})`; }
+    });
+
+    window.setEditMode = function(edit) {
+      root.classList.toggle('edit-mode', !!edit);
+      wrapper.classList.toggle('edit-mode', !!edit);
+    };
+
+    // ── Resize ──
+    function onResizeMove(e){
+      if (!resizing || !baseW) return;
+      let s = Math.max(0.5, Math.min(2.5, startScale + (e.clientX - startX) / baseW));
+      scale = s; wrapper.style.transform = `scale(${s})`; persist.setScale(s);
+    }
+    function stopResize(){
+      if (!resizing) return;
+      resizing = false; persist.saveScale(scale);
+      document.removeEventListener('mousemove', onResizeMove);
+      document.removeEventListener('mouseup', stopResize);
+    }
+    resizer.addEventListener('mousedown', (e) => {
+      resizing = true; startX = e.clientX; startScale = scale;
+      baseW = wrapper.getBoundingClientRect().width / scale;
+      document.addEventListener('mousemove', onResizeMove);
+      document.addEventListener('mouseup', stopResize);
+      e.preventDefault(); e.stopPropagation();
+    });
+
+    // ── Sichtbarkeit ──
+    window._visibilityMode = 'race_and_replay';
+    window.setVisibilityMode = function(mode){ window._visibilityMode = mode; };
+    function _shouldShow(connected, isReplay){
+      const m = window._visibilityMode || 'race_and_replay';
+      if (m === 'always') return true;
+      if (!connected) return false;
+      if (m === 'race_and_replay') return true;
+      if (m === 'race')   return !isReplay;
+      if (m === 'replay') return !!isReplay;
+      return true;
+    }
+
+    // ── UI-Konfig (font_scale/opacity) wie bei den anderen Overlays ──
+    function applyUiConfig(payload){
+      const u = payload && payload.ui && payload.ui.focus_car;
+      if (u && typeof u.font_scale === 'number')
+        document.documentElement.style.setProperty('--font-scale', u.font_scale.toFixed(3));
+      const uiOpacity = u ? u.opacity : undefined;
+      if (window.__applyCardBgAlpha)
+        window.__applyCardBgAlpha(typeof uiOpacity === 'number' ? uiOpacity : payload.card_bg_alpha);
+    }
+
+    // ── Helfer ──
+    function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+    function fmtLap(sec){
+      const n = Number(sec);
+      if (!Number.isFinite(n) || n <= 0) return '–:––.–';
+      const ms = Math.round(n * 1000), m = Math.floor(ms/60000), s = Math.floor((ms%60000)/1000), f = Math.floor((ms%1000)/100);
+      return `${m}:${String(s).padStart(2,'0')}.${f}`;
+    }
+    function fmtIr(ir){ const n = Number(ir); return Number.isFinite(n) && n>0 ? (n/1000).toFixed(1)+'k' : ''; }
+    function fmtGap(g){ const n = Number(g); if(!Number.isFinite(n)) return ''; return (n>=0?'+':'−')+Math.abs(n).toFixed(1); }
+    function licClass(lic){
+      const c = String(lic||'').trim().toUpperCase().charAt(0);
+      return ({R:'lic-r',D:'lic-d',C:'lic-c',B:'lic-b',A:'lic-a',P:'lic-p'})[c] || '';
+    }
+
+    // ── Render ──
+    function renderFocusCar(fc){
+      if (!fc || fc.car_idx == null || fc.car_idx < 0){ root.style.display = 'none'; return; }
+      root.style.display = '';
+      root.style.setProperty('--cls', fc.car_class_color || '#3b9dd6');
+
+      const pos = [];
+      if (fc.overall_pos) pos.push(`P${fc.overall_pos} gesamt`);
+      if (fc.class_pos)   pos.push(`<b style="color:var(--text)">P${fc.class_pos}</b> in Klasse`);
+
+      const roster = (fc.roster || []).map(d => {
+        const lc = licClass(d.license);
+        const lic = d.license ? `<span class="fc-mlic ${lc}">${esc(d.license)}</span>` : '';
+        const ir  = fmtIr(d.irating);
+        return `<div class="fc-mate${d.current ? ' active' : ''}"><span class="fc-mdot"></span>`
+             + `<span class="fc-mname">${esc(d.name)}</span>${lic}`
+             + `<span class="fc-mir">${ir}</span></div>`;
+      }).join('');
+
+      // Gap zu uns nur, wenn wir ein eigenes Auto haben (gap != null)
+      const gapCell = (fc.gap_to_us != null)
+        ? `<div class="fc-cell"><div class="k">Gap zu uns</div><div class="v">${fmtGap(fc.gap_to_us)}<span class="u">s</span></div></div>`
+        : '';
+      const stintCell = (fc.stint_laps != null)
+        ? `<div class="fc-cell"><div class="k">Stint</div><div class="v">${fc.stint_laps}<span class="u">Rd</span></div></div>`
+        : '';
+      const grid = (gapCell || stintCell) ? `<div class="fc-grid">${gapCell}${stintCell}</div>` : '';
+
+      // Ø 5 Runden: "Wir"-Zeile nur bei gleicher Klasse und vorhandenem Wert (A-Handling)
+      const avg = fc.avg5 || {};
+      const teamName = fc.team_name || (fc.car_number ? `#${fc.car_number}` : '');
+      let avgBlock = '';
+      if (avg.them != null || (fc.same_class && avg.us != null)) {
+        const themRow = `<div class="fc-arow watched"><span class="who">${esc(teamName)}</span><span class="t">${fmtLap(avg.them)}</span></div>`;
+        const usRow = (fc.same_class && avg.us != null)
+          ? `<div class="fc-arow us"><span class="who">Wir</span><span class="t">${fmtLap(avg.us)}</span></div>` : '';
+        avgBlock = `<div class="fc-avg"><div class="fc-lbl">Ø letzte 5 Runden</div>${themRow}${usRow}</div>`;
+      }
+
+      const chips = [];
+      if (fc.tyre) {
+        const wet = String(fc.tyre).toLowerCase().includes('wet');
+        chips.push(`<span class="fc-chip"><span class="tyre-dot${wet?' wet':''}">${esc(String(fc.tyre).charAt(0).toUpperCase())}</span>${esc(fc.tyre)}</span>`);
+      }
+      if (fc.stops != null) chips.push(`<span class="fc-chip">${fc.stops} Stops</span>`);
+      if (fc.inc != null)   chips.push(`<span class="fc-chip">${fc.inc} Inc</span>`);
+      const foot = chips.length ? `<div class="fc-foot">${chips.join('')}</div>` : '';
+
+      root.innerHTML =
+        `<div class="fc-head">`
+        + `<span class="fc-num">#${esc(fc.car_number)}</span>`
+        + `<div class="fc-hmid"><div class="fc-team">${esc(teamName)}</div>`
+        + `<div class="fc-cls">${fc.car_class ? `<span class="fc-clsbadge">${esc(fc.car_class)}</span>` : ''} ${pos.join(' · ')}</div></div>`
+        + `<span class="fc-live"><span class="dot"></span>CAM</span>`
+        + `</div>`
+        + `<div class="fc-roster"><div class="fc-lbl">Fahrer im Team</div>${roster}</div>`
+        + grid + avgBlock + foot;
+    }
+
+    // ── WebSocket ──
+    function handleMessage(evtData){
+      let payload; try { payload = JSON.parse(evtData); } catch(e){ return; }
+      applyUiConfig(payload);
+      document.body.style.visibility = _shouldShow(payload.connected, payload.is_replay) ? 'visible' : 'hidden';
+      renderFocusCar(payload.connected ? payload.focus_car : null);
+    }
+    window.handleMessage = handleMessage;   // Manager-Vorschau injiziert hierueber
+    function connect(){
+      if (socket && socket.readyState === WebSocket.OPEN) return;
+      try { socket = new WebSocket(WS_URL); } catch(e){ scheduleReconnect(); return; }
+      socket.onmessage = (e) => handleMessage(e.data);
+      socket.onclose   = () => scheduleReconnect();
+      socket.onerror   = () => {};
+    }
+    function scheduleReconnect(){
+      if (reconnectTimer) return;
+      reconnectTimer = setTimeout(() => { reconnectTimer = null; connect(); }, 1500);
+    }
+    connect();
+  </script>
+</body>
+</html>

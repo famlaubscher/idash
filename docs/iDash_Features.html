@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iDash — Funktions- &amp; Feature-Übersicht</title>
+<style>
+  :root{
+    --ink:#1a1f27; --dim:#5b6673; --line:#e3e7ec; --accent:#2f6fed;
+    --accent-soft:#eef3fe; --dev:#b26a00; --dev-soft:#fff6e8; --bg:#ffffff;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-print-color-adjust:exact; print-color-adjust:exact}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  .wrap{max-width:900px; margin:0 auto; padding:48px 40px 80px}
+  header.doc{border-bottom:3px solid var(--accent); padding-bottom:20px; margin-bottom:8px}
+  h1{font-size:30px; margin:0 0 4px; letter-spacing:-.4px}
+  .sub{color:var(--dim); font-size:15px; margin:0}
+  .meta{color:var(--dim); font-size:12.5px; margin-top:10px}
+  .intro{color:#39424e; margin:22px 0 8px}
+  h2{
+    font-size:19px; margin:38px 0 2px; padding-top:16px; letter-spacing:-.2px;
+    border-top:1px solid var(--line);
+  }
+  h2 .n{color:var(--accent); font-weight:800; margin-right:8px}
+  .cat-note{color:var(--dim); font-size:13px; margin:2px 0 14px}
+  ul{list-style:none; margin:0; padding:0}
+  li{padding:7px 0 7px 20px; position:relative; border-bottom:1px solid var(--line)}
+  li:last-child{border-bottom:none}
+  li::before{
+    content:""; position:absolute; left:2px; top:15px; width:6px; height:6px;
+    border-radius:2px; background:var(--accent);
+  }
+  li b{font-weight:650}
+  .d{color:var(--dim)}
+  .tag{
+    display:inline-block; font-size:10.5px; font-weight:700; letter-spacing:.3px;
+    padding:1px 7px; border-radius:999px; vertical-align:middle; margin-left:6px;
+    background:var(--accent-soft); color:var(--accent);
+  }
+  .tag.new{background:#e9f9f0; color:#1a8a4d}
+  section.dev h2{border-top-color:var(--dev)}
+  section.dev h2 .n{color:var(--dev)}
+  section.dev li::before{background:var(--dev)}
+  section.dev{background:var(--dev-soft); border-radius:10px; padding:2px 18px 14px; margin-top:34px}
+  section.dev .cat-note{color:#8a6a2e}
+  footer{margin-top:44px; padding-top:16px; border-top:1px solid var(--line); color:var(--dim); font-size:12.5px}
+  @media print{ .wrap{padding:0} h2{page-break-after:avoid} li{page-break-inside:avoid} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="doc">
+  <h1>iDash — Funktions- &amp; Feature-Übersicht</h1>
+  <p class="sub">Overlay- &amp; Telemetrie-Suite für iRacing</p>
+  <p class="meta">Stand: 1. Dezember 2026 · Plattform: iRacing · direkt aus dem Code erhoben</p>
+</header>
+
+<p class="intro">
+  Vollständige Auflistung der Funktionen von iDash, gegliedert in sieben Bereiche. Alles läuft lokal — kein Konto, keine Cloud. Nicht
+  aktive oder in Entwicklung befindliche Teile sind am Ende ehrlich als solche markiert.
+</p>
+
+<section>
+  <h2><span class="n">1</span>In-Sim Overlays</h2>
+  <p class="cat-note">Was während der Fahrt auf dem Bildschirm läuft — alle frei positionier-, skalier- und ein-/ausblendbar, OBS-tauglich.</p>
+  <ul>
+    <li><b>Standings</b> — <span class="d">komplettes Live-Timing des ganzen Feldes, multiclass-gruppiert (schnellste Klasse zuerst): Klassenfarbe, Nummer, Marken-Logo, Lizenz/iRating-Badge, Reifen-Dot + Stint-Runden, Interval/Gap, Best/Last, Pitstops/Pit-Zeit, Team-Spalte in Team-Rennen, konfigurierbares Anzeigefenster.</span></li>
+    <li><b>Relative</b> — <span class="d">Autos direkt vor/hinter dir, Zeit-Gaps + Closing-Delta, Lapped/Lapping-Färbung, frei konfigurierbare Header- und Footer-Datenzeilen.</span></li>
+    <li><b>HUD</b> — <span class="d">Speed, Gang, Bremsbalance, Gas/Brems-Trace-Graph + Pedalbalken, rotierendes Lenkrad.</span></li>
+    <li><b>Wind</b> — <span class="d">Windrichtung relativ zum Auto + Speed, Track-/Air-Temperatur, Nässe-Skala (1–7).</span></li>
+    <li><b>Strategy / Fuel</b> — <span class="d">Sprit-/Stint-Rechner: Level, Runden übrig, Ø-Verbrauch, Nachtanken, projizierter Sprit am Ende, Renndistanz mit Tendenz, letzte 5 Runden mit Trendpfeil, „Wrong Setup"-Warnung.</span></li>
+    <li><b>Focus Car</b> — <span class="d">Karte zum gerade beobachteten Auto: Team, Klasse und Position, Abstand zu dir, Stint-Runden, Reifen, Incidents, Stopps, alle Fahrer des Teams mit Lizenz/iRating und der 5-Runden-Schnitt im Vergleich zu deinem.</span></li>
+    <li><b>Coaching / Track Engineer</b> — <span class="d">visuelle und akustische Brems-/Gas-Cues (Details in Bereich 3).</span></li>
+    <li><b>Setup Comparer</b> — <span class="d">zwei iRacing-Setups (.htm) nebeneinander diffen, optionale KI-Erklärung (benötigt eigenen Anthropic-API-Key).</span></li>
+    <li><b>Kamera-Regie</b> — <span class="d">eigenes Fenster zum Umschalten der iRacing-Kameras, zur Fahrerwahl und zum Steuern des Replays.</span></li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="n">2</span>Daten &amp; Berechnungen</h2>
+  <p class="cat-note">Die Rechenlogik hinter den Overlays.</p>
+  <ul>
+    <li><b>Multiclass-Gaps</b> — <span class="d">Zeitabstände nach der Rundenzeit des jeweils anderen Autos berechnet (keine verfälschten Gaps zwischen Klassen).</span></li>
+    <li><b>Strength of Field</b> — <span class="d">pro Klasse und pro Event.</span></li>
+    <li><b>Pit-/Stint-Tracker</b> — <span class="d">Anzahl Stopps, Pit-Zeit, Stint-Runden, On-Pit-Flag pro Auto (liefert iRacing nicht direkt).</span></li>
+    <li><b>Fuel-Berechnung</b> — <span class="d">5-Runden-Ø nur sauberer Runden, Reserve in Runden, Berücksichtigung des iRacing-„Add"-Werts.</span></li>
+    <li><b>Laps-to-Finish</b> — <span class="d">Restrunden-Schätzung für Zeitrennen inkl. Multiclass-Flag-Regel, mit Hysterese gegen Flackern.</span></li>
+    <li><b>Klassen-Gaps</b> — <span class="d">Zeit zum Auto direkt vor/hinter dir in deiner Klasse (lap-korrekt).</span></li>
+    <li><b>Windvektor &amp; Umfeld</b> — <span class="d">Wind relativ zum Auto, Temperaturen, Nässe-Index mit Farbskala.</span></li>
+    <li><b>Fuel-Baseline pro Auto+Strecke</b> — <span class="d">gespeicherter Ø-Verbrauch + Referenzrunde → Strategie ab grüner Flagge.</span></li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="n">3</span>Track Engineer (Coaching)</h2>
+  <p class="cat-note">Nimmt deine beste Runde auf und coacht dich per Ton auf den folgenden.</p>
+  <ul>
+    <li><b>Automatische Punkt-Aufnahme</b> — <span class="d">Brems- und Gaspunkte werden bei 60 Hz automatisch erkannt, kein manuelles Markieren.</span></li>
+    <li><b>An Streckenposition verankert</b> — <span class="d">Cues sitzen positionsgenau, unabhängig vom Tempo.</span></li>
+    <li><b>Referenzrunde pro Auto+Strecke</b> — <span class="d">automatisch geladen bei der passenden Kombination.</span></li>
+    <li><b>Schnellste saubere Runde</b> — <span class="d">konvergiert über die Session zur besten Runde.</span></li>
+    <li><b>Auto-Filter</b> — <span class="d">Incident-, Pit- und Teilrunden werden automatisch verworfen.</span></li>
+    <li><b>Audio-Cues mit Vorlaufzeit</b> — <span class="d">tempo-skaliert (feuert bei höherem Tempo früher in Metern).</span></li>
+    <li><b>Pre-Beep-Countdown</b> — <span class="d">optionale Warntöne vor der Bremse + höherer „Los"-Ton am Bremspunkt.</span></li>
+    <li><b>Ton-Tuning</b> — <span class="d">Frequenz und Länge pro Cue einstellbar, sofort hörbar.</span></li>
+    <li><b>Record / Play / Idle</b> — <span class="d">gegenseitig exklusiv; In-Sim-Overlay + vier Manager-Cards.</span></li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="n">4</span>Fuel / Setup / Analyse</h2>
+  <p class="cat-note">Aus echter Telemetrie gemessen, nicht geschätzt.</p>
+  <ul>
+    <li><b>Insights</b> — <span class="d">Rundenvergleich aus den iRacing-Telemetriedateien (.ibt): gruppiert nach Strecke und Fahrzeugklasse, Tempo über die Runde, Sprit, Reifen, Streckenkarte; nicht mehr gebrauchte Aufzeichnungen lassen sich direkt löschen.</span></li>
+    <li><b>Runden-Setup-Log</b> — <span class="d">merkt sich, welche Runde mit welchem Setup gefahren wurde → A/B-Vergleich ohne Handarbeit.</span></li>
+    <li><b>Auto-Setup-Export</b> <span class="tag new">NEU</span> — <span class="d">speichert dein aktuelles Setup bei jeder Änderung automatisch als iRacing-`.htm` in den <code>setups/</code>-Ordner → direkt im Setup Comparer vergleichbar.</span></li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="n">5</span>Studio / Overlay-Manager</h2>
+  <p class="cat-note">Die Desktop-App zum Einrichten und Steuern aller Overlays.</p>
+  <ul>
+    <li><b>Edit-Mode</b> — <span class="d">verschieben &amp; skalieren; außerhalb click-through/gesperrt.</span></li>
+    <li><b>Opacity</b> — <span class="d">pro Overlay und global.</span></li>
+    <li><b>Schriftgröße</b> — <span class="d">pro Overlay.</span></li>
+    <li><b>Spalten-Konfiguration</b> — <span class="d">ein-/ausblenden + per Drag-and-drop sortieren (Standings/Relative).</span></li>
+    <li><b>Header-/Footer-Feldbuilder</b> — <span class="d">frei wählbare Datenfelder (Relative).</span></li>
+    <li><b>Relative-Fenster</b> — <span class="d">Anzahl Autos vor/hinter dir.</span></li>
+    <li><b>Standings-Anzeigefenster</b> — <span class="d">Top + Fenster um dich, andere Klassen nur Top.</span></li>
+    <li><b>Uhr-/Restzeit-Modus &amp; „Anzeigen wenn"</b> — <span class="d">Race/Replay-Sichtbarkeit.</span></li>
+    <li><b>Layout pro Auto</b> <span class="tag new">NEU</span> — <span class="d">Positionen + welche Overlays offen sind, pro Fahrzeug gemerkt und beim Autowechsel automatisch umgeschaltet; aktuelles Auto in der Statusleiste.</span></li>
+    <li><b>Live-Vorschau</b> — <span class="d">WebView mit realistischen Demo-Daten, spiegelt jede Änderung sofort.</span></li>
+    <li><b>OBS-URL + Kopieren</b> — <span class="d">Browserquellen-Link pro Overlay.</span></li>
+    <li><b>Reset auf Standard</b> — <span class="d">pro Overlay; alles wird live angewandt und automatisch gespeichert.</span></li>
+    <li><b>Sprache &amp; Theme</b> — <span class="d">UI-Sprachwechsel, Dark/Light.</span></li>
+    <li><b>Native Fenster-Steuerung</b> <span class="tag new">NEU</span> — <span class="d">Minimieren, Doppelklick-Maximieren, Rand-/Eck-Resize (DPI-sicher) + Aero-Snap.</span></li>
+    <li><b>Werkzeuge</b> — <span class="d">Kamera-Regie und Setup Comparer.</span></li>
+    <li><b>Team Driving</b> — <span class="d">Team-Cockpit: pro Team und Rennen die Runden, Ø-/Bestzeit, Incidents, Stints und (für eigene Stints) Verbrauch und Reifenabrieb jedes Fahrers; Rennen und Teams lassen sich aufräumen.</span></li>
+    <li><b>Editionen</b> — <span class="d">Lite (die Fahrer-Overlays) und Full (zusätzlich Focus Car und Team Driving) aus einer Codebasis.</span></li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="n">6</span>Plattform / Infrastruktur</h2>
+  <p class="cat-note">Der Unterbau, den der Nutzer selten direkt sieht.</p>
+  <ul>
+    <li><b>WebSocket-Telemetrieserver</b> — <span class="d">liest iRacing via iRSDK und sendet ein synchronisiertes Payload an alle Overlays (30 Hz, einstellbar 10–60).</span></li>
+    <li><b>HTTP-Server für OBS</b> — <span class="d">liefert die Overlays als Browserquellen über localhost (Port 6912, einstellbar).</span></li>
+    <li><b>.ibt-Auswertung</b> — <span class="d">liest iRacings Telemetriedateien für Insights, die Track-Engineer-Analyse und den Performance-Check.</span></li>
+    <li><b>Auto-Update</b> — <span class="d">prüft die GitHub-Releases, lädt das neue Paket, prüft dessen Prüfsumme, tauscht den Programmordner und startet neu; eigene Dateien bleiben erhalten.</span></li>
+    <li><b>Performance-Monitor</b> — <span class="d">protokolliert CPU, GPU, VR-Laufzeit und iRacings eigene Leistungswerte und schreibt einen Bericht mit Befunden und Empfehlungen.</span></li>
+  </ul>
+</section>
+
+<section class="dev">
+  <h2><span class="n">7</span>In Entwicklung / Platzhalter</h2>
+  <p class="cat-note">Ehrliche Einordnung — noch nicht Teil des ausgelieferten Produkts.</p>
+  <ul>
+    <li><b>Multi-Game (LMU / ACC / AC)</b> — <span class="d">Fundament auf Branches, <b>nicht in master</b>; iRacing ist der einzige ausgelieferte Sim.</span></li>
+    <li><b>„Pinned"-Filter</b> — <span class="d">verhält sich aktuell wie „Alle".</span></li>
+    <li><b>Einige Statusleisten-Labels</b> — <span class="d">Hz/Strecke/Session teils noch statischer Platzhaltertext.</span></li>
+  </ul>
+</section>
+
+<footer>
+  iDash · Funktions- &amp; Feature-Übersicht · Stand 1. Dezember 2026. Diese Datei lässt sich im Browser öffnen,
+  in Word als <b>.docx</b> speichern oder als PDF drucken.
+</footer>
+
+</div>
+</body>
+</html>

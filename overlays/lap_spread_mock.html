@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<title>Lap Spread</title>
+<style>
+  html,body{margin:0;padding:0;background:transparent;
+    font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    color:#e5e7eb;overflow:hidden}
+  /* iDash-Karte: dunkel, transluzent. Opacity ueber --card-bg-alpha (Manager-Regler),
+     Groesse ueber --font-scale -> das ganze Overlay skaliert. */
+  .card{
+    width:calc(560px * var(--font-scale, 1));
+    background:rgba(0,0,0,var(--card-bg-alpha, 0.78));
+    border-radius:14px;overflow:hidden;
+  }
+  .card svg{display:block;width:100%;height:auto}
+</style>
+</head>
+<body>
+<div class="card"><svg id="svg" viewBox="0 0 560 250" xmlns="http://www.w3.org/2000/svg"></svg></div>
+
+<script>
+// ---- Dummy-Daten: tag, Delta zum Schnellsten (s), y-Lane (gegen Ueberlappung), Flags ----
+const BEST="1:42.353";
+const DRIVERS=[
+  {tag:"REN", d:0.05, y:92,  fastest:true},
+  {tag:"MAR", d:0.35, y:140},
+  {tag:"FAB", d:0.95, y:80,  me:true},
+  {tag:"MAT", d:1.40, y:150},
+  {tag:"MUS", d:1.60, y:96},
+  {tag:"ADA", d:1.15, y:110},
+  {tag:"SER", d:1.90, y:150},
+  {tag:"ROG", d:2.05, y:92},
+  {tag:"PAW", d:2.20, y:150},
+  {tag:"NEI", d:2.35, y:96},
+  {tag:"RIC", d:2.55, y:150},
+  {tag:"PRE", d:2.80, y:110},
+  {tag:"IST", d:3.35, y:150, lapped:true},
+];
+
+const C={text:"#e5e7eb",muted:"#8b949e",dim:"#6b7280",grid:"rgba(255,255,255,0.09)",
+         me:"#38bdf8",car:"#cfd6de",lapped:"#f0b429",tyre:"#0b1220",up:"#4ade80",down:"#f87171"};
+const NS="http://www.w3.org/2000/svg", svg=document.getElementById("svg");
+const el=(t,a,txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);
+  if(txt!=null)e.textContent=txt;return e;};
+
+const L=44, R=524, TOP=40, BOT=196, MAXD=3.0;    // Achse links(fast)->rechts(slow)
+const xFor=d=>L + Math.min(d,MAXD)/MAXD*(R-L);
+
+// ---- Header ----
+svg.appendChild(el("rect",{x:12,y:9,rx:4,width:36,height:18,fill:"rgba(255,255,255,0.10)"}));
+svg.appendChild(el("text",{x:30,y:22,"text-anchor":"middle","font-size":12,"font-weight":800,
+  fill:C.text,"letter-spacing":"0.05em"},"GT3"));
+svg.appendChild(el("text",{x:56,y:22,"font-size":13,fill:C.muted},"Ø letzte 5 Runden"));
+svg.appendChild(el("text",{x:548,y:22,"text-anchor":"end","font-size":13,fill:C.dim},
+  DRIVERS.length+" / "+DRIVERS.length));
+svg.appendChild(el("line",{x1:0,y1:33,x2:560,y2:33,stroke:"rgba(255,255,255,0.07)","stroke-width":1}));
+
+// ---- Achse (unten) + vertikale Gridlines ----
+[["1:42.353",0],["+0.5",0.5],["+1.0",1.0],["+1.5",1.5],["+2.0",2.0],["+2.5",2.5],["+3.0",3.0]]
+.forEach(([lab,d])=>{
+  const x=xFor(d);
+  svg.appendChild(el("line",{x1:x,y1:TOP,x2:x,y2:BOT,stroke:C.grid,"stroke-width":1,"stroke-dasharray":"3 4"}));
+  svg.appendChild(el("text",{x:x,y:BOT+18,"text-anchor":"middle","font-size":11,
+    fill:d===0?C.text:C.muted,"font-variant-numeric":"tabular-nums"},lab));
+});
+
+// ---- Top-down Rennwagen, quer: Nase nach LINKS (Richtung Leader/schnell) ----
+function carGroup(cx,cy,color){
+  const g=el("g",{transform:`translate(${cx},${cy}) rotate(-90)`});
+  // Raeder (dunkel)
+  [[-7,-6],[4,-6],[-7,2],[4,2]].forEach(([x,y])=>
+    g.appendChild(el("rect",{x,y,width:3,height:5,rx:1,fill:C.tyre})));
+  // Front-/Heckfluegel
+  g.appendChild(el("rect",{x:-6,y:-11,width:12,height:2.5,rx:1,fill:color}));
+  g.appendChild(el("rect",{x:-7,y:8,width:14,height:3,rx:1,fill:color}));
+  // Chassis (Nase spitz -> Heck breit)
+  g.appendChild(el("path",{d:"M0,-10 C2.6,-10 3.4,-7 3.4,-4 L4,7 C4,8.6 2.4,9.4 0,9.4 "
+    +"C-2.4,9.4 -4,8.6 -4,7 L-3.4,-4 C-3.4,-7 -2.6,-10 0,-10 Z",fill:color}));
+  // Cockpit
+  g.appendChild(el("ellipse",{cx:0,cy:-1,rx:2,ry:2.6,fill:C.tyre,"fill-opacity":0.55}));
+  return g;
+}
+
+// ---- Autos + Kuerzel (horizontal, darunter) ----
+DRIVERS.forEach(dr=>{
+  const cx=xFor(dr.d), cy=dr.y;
+  const col=dr.me?C.me:dr.lapped?C.lapped:C.car;
+  svg.appendChild(carGroup(cx,cy,col));
+  svg.appendChild(el("text",{x:cx,y:cy+22,"text-anchor":"middle","font-size":10,"font-weight":700,
+    fill:col,"letter-spacing":"0.04em"},dr.tag));
+  if(dr.me) svg.appendChild(el("circle",{cx:cx,cy:cy-15,r:2.6,fill:C.me}));
+  if(dr.lapped){
+    svg.appendChild(el("text",{x:cx+13,y:cy-2,"font-size":9,"font-weight":800,fill:C.lapped},"35+"));
+    svg.appendChild(el("text",{x:cx+13,y:cy+9,"font-size":10,fill:C.up},"▲▲"));
+  }
+});
+</script>
+</body>
+</html>

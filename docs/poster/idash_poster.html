@@ -1,0 +1,322 @@
+<title>iDash — Overlay-Poster (Template)</title>
+<style>
+  /* iDash Feature-Poster — Template. Bewusst EIN dunkles "Night-Race /
+     Telemetrie"-Bild. Die Overlay-Kacheln sind LEERE Slots -> echte
+     Screenshots reinladen (nichts nachgebaut, nichts erfunden). */
+  :root{
+    --bg:#0a0c10; --bg2:#0e1116;
+    --panel:#14171d; --panel2:#191d25; --raise:#232a35;
+    --border:#262d38; --border2:#333c49;
+    --t1:#eef1f5; --t2:#9aa3af; --t3:#69727e;
+    --accent:#e0623f;
+    --std:#4f97d6; --rel:#e0623f; --hud:#f0b429; --fuel:#9b7bec;
+    --foc:#ef5350; --wind:#37d08a; --te:#5ca0d6; --ins:#22d3ee;
+    --good:#37d08a;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(120% 60% at 50% -8%, rgba(224,98,63,.16), transparent 60%),
+      linear-gradient(var(--bg2) 1px, transparent 1px) 0 0/100% 40px,
+      linear-gradient(90deg, var(--bg2) 1px, transparent 1px) 0 0/40px 100%,
+      var(--bg);
+    color:var(--t1);
+    font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+    line-height:1.45;
+    padding:clamp(16px,3vw,40px) clamp(12px,3vw,28px) 48px;
+  }
+
+  /* ---------- Anleitung (gehoert NICHT ins Poster-Bild) ---------- */
+  .howto{max-width:900px;margin:0 auto 14px;border:1px solid var(--border2);border-radius:12px;
+    background:linear-gradient(180deg,rgba(224,98,63,.09),rgba(224,98,63,.03));padding:14px 16px;font-size:13px}
+  .howto .ht{display:flex;gap:11px;align-items:center;margin-bottom:9px}
+  .howto .ic{flex:none;width:26px;height:26px;border-radius:7px;background:var(--accent);color:#0a0c10;
+    display:grid;place-items:center;font-weight:800;font-size:13px}
+  .howto .ht b{font-size:13.5px}
+  .ways{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:9px}
+  @media(max-width:680px){.ways{grid-template-columns:1fr}}
+  .way{border:1px solid var(--border2);border-radius:9px;background:rgba(0,0,0,.25);padding:9px 11px}
+  .way .wn{font-family:ui-monospace,"Consolas",monospace;font-size:9px;font-weight:700;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--accent);margin-bottom:3px}
+  .way p{font-size:11.8px;color:var(--t2);line-height:1.4}
+  .way kbd{font-family:ui-monospace,"Consolas",monospace;font-size:10.5px;background:var(--raise);color:var(--t1);
+    border:1px solid var(--border2);border-radius:4px;padding:1px 5px;white-space:nowrap}
+  .nextline{font-size:12px;color:var(--t2);border-top:1px solid var(--border2);padding-top:9px;
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .nextline b{color:var(--accent)}
+  .nextline .cnt{margin-left:auto;font-family:ui-monospace,"Consolas",monospace;font-size:11px;color:var(--t3)}
+
+  .poster{max-width:900px;margin:0 auto;border:1px solid var(--border);border-radius:20px;
+    background:linear-gradient(180deg, rgba(20,23,29,.6), rgba(12,14,18,.6));
+    box-shadow:0 40px 120px -50px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.03);
+    overflow:hidden;position:relative}
+  .poster::before,.poster::after{content:"";position:absolute;width:16px;height:16px;border:2px solid var(--border2);opacity:.6}
+  .poster::before{top:12px;left:12px;border-right:none;border-bottom:none}
+  .poster::after{bottom:12px;right:12px;border-left:none;border-top:none}
+
+  /* ---------- HERO ---------- */
+  .hero{padding:clamp(26px,5vw,46px) clamp(20px,4vw,44px) clamp(20px,3vw,30px);text-align:center;position:relative}
+  .wm{display:inline-flex;align-items:center;gap:11px;margin-bottom:20px}
+  .wm .hex{color:var(--accent);font-size:26px;line-height:1}
+  .wm .name{font-size:23px;font-weight:800;letter-spacing:-.02em}
+  .wm .name b{color:var(--accent)}
+  .spine{height:4px;border-radius:4px;margin:0 auto 22px;max-width:340px;
+    background:linear-gradient(90deg,var(--std),var(--rel),var(--hud),var(--fuel),var(--foc),var(--wind),var(--te),var(--ins))}
+  h1{font-size:clamp(28px,6vw,48px);line-height:1.03;font-weight:850;letter-spacing:-.025em;text-wrap:balance}
+  h1 .em{color:var(--accent)}
+  .pitch{margin:14px auto 0;max-width:52ch;color:var(--t2);font-size:clamp(14px,2vw,17px)}
+  .kpis{margin-top:20px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+  .kpi{font-family:ui-monospace,"Cascadia Code","Consolas",monospace;font-size:12px;font-weight:600;
+    color:var(--t2);border:1px solid var(--border2);background:rgba(255,255,255,.02);border-radius:999px;padding:6px 13px}
+  .kpi b{color:var(--accent)}
+
+  /* ---------- GRID ---------- */
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:6px clamp(16px,3vw,30px) 8px}
+  @media(max-width:760px){.grid{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:520px){.grid{grid-template-columns:1fr}}
+  .feat{border:1px solid var(--border);border-radius:13px;background:var(--panel);overflow:hidden;
+    display:flex;flex-direction:column}
+
+  /* ---------- SLOT ---------- */
+  .slot{position:relative;height:134px;border-bottom:1px solid var(--border);
+    background:var(--panel2);cursor:pointer;overflow:hidden;display:flex;align-items:center;justify-content:center;
+    transition:background .14s,box-shadow .14s}
+  .slot::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--a);z-index:2}
+  .slot:hover,.slot.drag{background:color-mix(in srgb,var(--a) 9%,var(--panel2))}
+  .slot.next{box-shadow:inset 0 0 0 2px var(--accent)}
+  .slot .ph{display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--t3);font-size:11px;
+    text-align:center;padding:0 12px;pointer-events:none}
+  .slot .ph .pi{width:28px;height:28px;border-radius:9px;border:1.5px dashed var(--a);color:var(--a);
+    display:grid;place-items:center;font-size:19px;font-weight:400;line-height:1;margin-bottom:2px}
+  .slot .ph b{color:var(--t1);font-size:12.5px;font-weight:700}
+  .slot .ph .fn{font-family:ui-monospace,"Consolas",monospace;font-size:8.5px;color:var(--t3);opacity:.8}
+  .slot img.shot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#07090c;padding:6px;z-index:1}
+  .slot.filled{cursor:default}
+  .slot.filled .ph{display:none}
+  .slot .clr{position:absolute;top:7px;right:7px;z-index:3;display:none;width:22px;height:22px;border-radius:6px;
+    border:1px solid var(--border2);background:rgba(7,9,12,.85);color:var(--t2);font-size:14px;line-height:1;
+    cursor:pointer;align-items:center;justify-content:center}
+  .slot .clr:hover{color:var(--t1);border-color:var(--accent)}
+  .slot.filled .clr{display:flex}
+
+  .meta{padding:11px 13px 13px;display:flex;flex-direction:column;gap:3px;flex:1}
+  .meta h3{font-size:14.5px;font-weight:750;letter-spacing:-.01em;display:flex;align-items:center;gap:7px}
+  .meta h3::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--a);flex:none}
+  .meta .cat{font-family:ui-monospace,"Consolas",monospace;font-size:8.5px;font-weight:700;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--t3);margin-left:auto}
+  .meta p{font-size:11.8px;color:var(--t2);line-height:1.4}
+
+  /* ---------- MORE ---------- */
+  .more{margin:8px clamp(16px,3vw,30px) 0;padding:13px 16px;border:1px dashed var(--border2);
+    border-radius:11px;background:rgba(255,255,255,.015);display:flex;gap:10px 14px;flex-wrap:wrap;
+    align-items:center;justify-content:center;text-align:center}
+  .more .mt{font-family:ui-monospace,"Consolas",monospace;font-size:10px;font-weight:700;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--t3)}
+  .more .mi{font-size:12px;font-weight:650;color:var(--t2)}
+  .more .mi::before{content:"·";margin-right:12px;color:var(--t3)}
+
+  /* ---------- FOOTER ---------- */
+  .foot{margin-top:16px;padding:clamp(20px,3vw,28px) clamp(20px,4vw,44px) clamp(26px,4vw,40px);
+    border-top:1px solid var(--border);background:linear-gradient(180deg,transparent,rgba(224,98,63,.05));
+    display:flex;flex-direction:column;gap:16px;align-items:center;text-align:center}
+  .config{display:flex;gap:9px;flex-wrap:wrap;justify-content:center}
+  .config .c{font-size:11.5px;color:var(--t2);border:1px solid var(--border2);border-radius:999px;padding:5px 12px;
+    display:flex;align-items:center;gap:6px}
+  .config .c b{color:var(--t1);font-weight:650}
+  .editions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .ed{border:1px solid var(--border2);border-radius:11px;padding:10px 16px;min-width:190px;background:var(--panel)}
+  .ed .et{font-weight:800;font-size:13px;letter-spacing:-.01em}
+  .ed.lite .et{color:var(--wind)} .ed.full .et{color:var(--accent)}
+  .ed .ep{font-size:10.5px;color:var(--t2);margin-top:2px}
+  .tagline{margin-top:2px;font-size:clamp(16px,3vw,22px);font-weight:800;letter-spacing:-.02em}
+  .tagline .em{color:var(--accent)}
+  .url{font-family:ui-monospace,"Consolas",monospace;font-size:12px;color:var(--t3);letter-spacing:.04em}
+</style>
+
+<!-- ANLEITUNG — nicht mit-screenshotten, nur den Poster-Rahmen unten -->
+<div class="howto">
+  <div class="ht"><span class="ic">↑</span><b>Screenshots einbauen — drei Wege</b></div>
+  <div class="ways">
+    <div class="way"><div class="wn">1 · Einfügen</div>
+      <p><kbd>Win</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> snippen, dann <kbd>Strg</kbd>+<kbd>V</kbd> — landet automatisch im nächsten freien Slot.</p></div>
+    <div class="way"><div class="wn">2 · Klicken</div>
+      <p>Auf eine Kachel klicken → Bilddatei auswählen. Für eine bestimmte Kachel.</p></div>
+    <div class="way"><div class="wn">3 · Dauerhaft</div>
+      <p>PNGs mit dem angezeigten Namen in den Ordner <kbd>shots\</kbd> neben dieser Datei legen — werden beim Öffnen automatisch geladen.</p></div>
+  </div>
+  <div class="nextline"><span>Als Nächstes bei <kbd>Strg</kbd>+<kbd>V</kbd>: <b id="nextName">Standings</b></span>
+    <span class="cnt" id="cnt">0 / 9 gefüllt</span></div>
+</div>
+
+<div class="poster">
+
+  <div class="hero">
+    <div class="wm"><span class="hex">⬡</span><span class="name">i<b>Dash</b></span></div>
+    <div class="spine"></div>
+    <h1>Alle Daten im Blick.<br><span class="em">Ein Dashboard.</span></h1>
+    <p class="pitch">Die komplette Overlay-Suite für iRacing — live, frei konfigurierbar, mit einem Klick als Browser-Source in OBS.</p>
+    <div class="kpis">
+      <span class="kpi"><b>12</b> Overlays</span>
+      <span class="kpi">frei <b>positionierbar</b></span>
+      <span class="kpi"><b>1 Klick</b> in OBS</span>
+      <span class="kpi">Lite &amp; <b>Full</b></span>
+    </div>
+  </div>
+
+  <div class="grid">
+
+    <article class="feat" style="--a:var(--std)">
+      <div class="slot" data-key="standings" data-name="Standings"><input type="file" accept="image/*" hidden>
+        <span class="ph"><span class="pi">+</span><b>Standings</b><span class="fn">shots/standings.png</span></span>
+        <button class="clr" title="Entfernen" type="button">×</button></div>
+      <div class="meta"><h3>Standings<span class="cat">Timing</span></h3><p>Live-Zeitenmonitor — jede Klasse, jede Position auf einen Blick.</p></div>
+    </article>
+
+    <article class="feat" style="--a:var(--rel)">
+      <div class="slot" data-key="relative" data-name="Relative"><input type="file" accept="image/*" hidden>
+        <span class="ph"><span class="pi">+</span><b>Relative</b><span class="fn">shots/relative.png</span></span>
+        <button class="clr" title="Entfernen" type="button">×</button></div>
+      <div class="meta"><h3>Relative<span class="cat">Timing</span></h3><p>Wer kommt, wer geht — Gaps zu den Autos um dich herum in Echtzeit.</p></div>
+    </article>
+
+    <article class="feat" style="--a:var(--hud)">
+      <div class="slot" data-key="hud" data-name="Digital Dash"><input type="file" accept="image/*" hidden>
+        <span class="ph"><span class="pi">+</span><b>Digital Dash</b><span class="fn">shots/hud.png</span></span>
+        <button class="clr" title="Entfernen" type="button">×</button></div>
+      <div class="meta"><h3>Digital Dash<span class="cat">Driving</span></h3><p>Drehzahl, Gang, Tempo &amp; Inputs — dein digitales Cockpit.</p></div>
+    </article>
+
+    <article class="feat" style="--a:var(--fuel)">
+      <div class="slot" data-key="strategy" data-name="Fuel Calc"><input type="file" accept="image/*" hidden>
+        <span class="ph"><span class="pi">+</span><b>Fuel Calc</b><span class="fn">shots/strategy.png</span></span>
+        <button class="clr" title="Entfernen" type="button">×</button></div>
+      <div class="meta"><h3>Fuel Calc<span class="cat">Strategy</span></h3><p>Reicht der Sprit? Verbrauch, Restrunden &amp; Stopp-Timing.</p></div>
+    </article>
+
+    <article class="feat" style="--a:var(--foc)">
+      <div class="slot" data-key="focus_car" data-name="Focus Car"><input type="file" accept="image/*" hidden>
+        <span class="ph"><span class="pi">+</span><b>Focus Car</b><span class="fn">shots/focus_car.png</span></span>
+        <button class="clr" title="Entfernen" type="button">×</button></div>
+      <div class="meta"><h3>Focus Car<span class="cat">Spectating</span></h3><p>Beim Team-Spectaten: sofort alle Infos zum gezeigten Auto.</p></div>
+    </article>
+
+    <article class="feat" style="--a:var(--wind)">
+      <div class="slot" data-key="wind" data-name="Wind / Env"><input type="file" accept="image/*" hidden>
+        <span class="ph"><span class="pi">+</span><b>Wind / Env</b><span class="fn">shots/wind.png</span></span>
+        <button class="clr" title="Entfernen" type="button">×</button></div>
+      <div class="meta"><h3>Wind / Env<span class="cat">Awareness</span></h3><p>Windrichtung &amp; Streckentemperatur auf einen Blick.</p></div>
+    </article>
+
+    <article class="feat" style="--a:var(--te)">
+      <div class="slot" data-key="coaching" data-name="Track Engineer"><input type="file" accept="image/*" hidden>
+        <span class="ph"><span class="pi">+</span><b>Track Engineer</b><span class="fn">shots/coaching.png</span></span>
+        <button class="clr" title="Entfernen" type="button">×</button></div>
+      <div class="meta"><h3>Track Engineer<span class="cat">Coaching</span></h3><p>Brems- &amp; Gaspunkte als Audio-Cue — dein Ingenieur am Ohr.</p></div>
+    </article>
+
+    <article class="feat" style="--a:var(--ins)">
+      <div class="slot" data-key="insights" data-name="Insights"><input type="file" accept="image/*" hidden>
+        <span class="ph"><span class="pi">+</span><b>Insights</b><span class="fn">shots/insights.png</span></span>
+        <button class="clr" title="Entfernen" type="button">×</button></div>
+      <div class="meta"><h3>Insights<span class="cat">Analyse</span></h3><p>Runden-Analyse aus deinen Aufzeichnungen — Sprit, Reifen, Streckenkarte.</p></div>
+    </article>
+
+  </div>
+
+  <div class="more">
+    <span class="mt">+ auch dabei</span>
+    <span class="mi">Setup-Comparer</span>
+    <span class="mi">Kamera-Regie</span>
+    <span class="mi">Team-Cockpit</span>
+    <span class="mi">Performance-Monitor</span>
+  </div>
+
+  <div class="foot">
+    <div class="config">
+      <span class="c">🖱 Overlays frei <b>ziehen</b></span>
+      <span class="c">↔ Größe &amp; Felder <b>anpassen</b></span>
+      <span class="c">🎥 als Browser-Source <b>in OBS</b></span>
+    </div>
+    <div class="editions">
+      <div class="ed lite"><div class="et">iDash Lite</div><div class="ep">Nur Overlays · komplett lokal, kein Account</div></div>
+      <div class="ed full"><div class="et">iDash Full</div><div class="ep">+ Focus Car &amp; Team-Cockpit</div></div>
+    </div>
+    <div class="tagline">Deine Daten. <span class="em">Dein Dashboard.</span></div>
+    <div class="url">iracing overlays · idash</div>
+  </div>
+
+</div>
+
+<script>
+  var slots = Array.prototype.slice.call(document.querySelectorAll(".slot"));
+
+  function showImg(slot, src){
+    var img = slot.querySelector("img.shot");
+    if(!img){ img = document.createElement("img"); img.className = "shot"; img.alt = ""; slot.insertBefore(img, slot.firstChild); }
+    img.src = src;
+    slot.classList.add("filled");
+    refresh();
+  }
+  function setShot(slot, file){
+    if(!file || file.type.indexOf("image/") !== 0) return;
+    var r = new FileReader();
+    r.onload = function(){ showImg(slot, r.result); };
+    r.readAsDataURL(file);
+  }
+  function clearShot(slot){
+    var img = slot.querySelector("img.shot");
+    if(img) img.parentNode.removeChild(img);
+    var inp = slot.querySelector("input[type=file]");
+    if(inp) inp.value = "";
+    slot.classList.remove("filled");
+    refresh();
+  }
+  function nextEmpty(){
+    for(var i=0;i<slots.length;i++){ if(!slots[i].classList.contains("filled")) return slots[i]; }
+    return null;
+  }
+  function refresh(){
+    var n = nextEmpty(), filled = 0;
+    slots.forEach(function(s){ s.classList.remove("next"); if(s.classList.contains("filled")) filled++; });
+    if(n) n.classList.add("next");
+    document.getElementById("nextName").textContent = n ? n.dataset.name : "— alle gefüllt ✓";
+    document.getElementById("cnt").textContent = filled + " / " + slots.length + " gefüllt";
+  }
+
+  slots.forEach(function(slot){
+    var inp = slot.querySelector("input[type=file]");
+    slot.addEventListener("click", function(e){ if(e.target.closest(".clr")) return; inp.click(); });
+    inp.addEventListener("change", function(e){
+      var f = e.target.files && e.target.files[0]; if(f) setShot(slot, f);
+    });
+    var clr = slot.querySelector(".clr");
+    if(clr) clr.addEventListener("click", function(e){ e.stopPropagation(); clearShot(slot); });
+    slot.addEventListener("dragover", function(e){ e.preventDefault(); slot.classList.add("drag"); });
+    slot.addEventListener("dragleave", function(){ slot.classList.remove("drag"); });
+    slot.addEventListener("drop", function(e){
+      e.preventDefault(); slot.classList.remove("drag");
+      var f = e.dataTransfer.files && e.dataTransfer.files[0]; if(f) setShot(slot, f);
+    });
+
+    // Weg 3: shots/<key>.png automatisch laden, falls vorhanden (nur lokal)
+    var probe = new Image();
+    probe.onload = function(){ if(!slot.classList.contains("filled")) showImg(slot, probe.src); };
+    probe.src = "shots/" + slot.dataset.key + ".png";
+  });
+
+  // Weg 1: Strg+V -> naechster freier Slot
+  document.addEventListener("paste", function(e){
+    var items = e.clipboardData && e.clipboardData.items; if(!items) return;
+    for(var i=0;i<items.length;i++){
+      if(items[i].type && items[i].type.indexOf("image") === 0){
+        var f = items[i].getAsFile();
+        var t = nextEmpty();
+        if(f && t){ setShot(t, f); e.preventDefault(); }
+        break;
+      }
+    }
+  });
+
+  refresh();
+</script>

@@ -1,0 +1,62 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+venv/
+.venv/
+*.egg-info/
+
+# PyInstaller
+build/
+dist/
+*.spec
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# iDash user data
+overlay_layout.json
+overlay_config.json
+strategy_cache.json
+app/strategy_cache.json
+fuel_reserve.json
+app/fuel_reserve.json
+te_analysis.html
+app/te_analysis.html
+lap_setup_log.json
+app/lap_setup_log.json
+telemetry_status.json
+app/telemetry_status.json
+team_history.json
+app/team_history.json
+relative_profile_cache.json
+app/relative_profile_cache.json
+setup_compare.html
+app/setup_compare.html
+*.log
+
+# Setups
+setups/
+
+# Claude Code local config
+.claude/
+designe/
+
+# Track Engineer: aufgenommene Referenzen + Test-Artefakte (lokal)
+track_engineer_refs/
+app/track_engineer_refs/
+app/track_engineer_refs_test/
+
+# perf_monitor.py Reports/Roh-Samples
+app/perf_reports/
+
+# Dateien frueherer iDash-Versionen, die lokal noch herumliegen koennen
+dumps/
+pit_cache.json
+app/pit_cache.json

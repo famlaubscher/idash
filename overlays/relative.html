@@ -1,0 +1,1256 @@
+﻿<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>Relative Overlay</title>
+  <style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #e5e7eb;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    visibility: hidden;
+  }
+
+  .relative-wrapper {
+    margin: 0;
+    display: inline-block;
+    position: relative;
+    transform-origin: top left;
+  }
+
+  .relative-resizer {
+    position: absolute;
+    top: auto;
+    right: -5px;
+    bottom: -5px;
+    width: 16px;
+    height: 16px;
+    cursor: nwse-resize;
+    border-radius: 4px;
+    background: linear-gradient(135deg, transparent 40%,
+      rgba(255,255,255,.85) 40%, rgba(255,255,255,.85) 55%, transparent 55%,
+      transparent 68%, rgba(255,255,255,.85) 68%, rgba(255,255,255,.85) 83%, transparent 83%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+  }
+
+  .relative-wrapper.edit-mode .relative-resizer {
+    opacity: 0.9;
+    pointer-events: auto;
+  }
+
+  .relative-root {
+    width: fit-content;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0 10px 0 10px;
+    border-radius: 14px;
+    background: rgba(0, 0, 0, var(--card-bg-alpha, 0.78));
+    box-shadow: none;
+    overflow: hidden;
+    color: #e5e7eb;
+  }
+
+  .relative-root.edit-mode {
+    outline: 2px solid rgba(248, 113, 113, 0.9);
+    box-shadow: none;
+  }
+
+  .env-bar.session-info-bar {
+    margin: 0 -10px 4px -10px;
+    padding: 7px 14px;
+    border-radius: 0;
+    background: rgba(255, 255, 255, 0.04);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .table-wrapper {
+    flex: 1;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  table {
+    width: auto;
+    border-collapse: collapse;
+    font-size: calc(14px * var(--font-scale, 1));
+    /* fixed = feste Spaltenbreiten (aus den th-Breiten) -> das Overlay wird beim
+       Erscheinen von Zeiten NICHT breiter; Breite steht von Anfang an. */
+    table-layout: fixed;
+  }
+
+  /* Spaltenueberschrift (POS/CAR#/NAME/...) ausgeblendet: im Relative ist klar,
+     was in welcher Spalte steht, und die Zeile kostet Hoehe auf dem Schirm.
+     ABER der <thead> bleibt im DOM und in der Tabelle — er darf NICHT weg und
+     auch nicht display:none:
+       1. table-layout:fixed nimmt die Spaltenbreiten aus der ERSTEN Zeile, und
+          die Breiten stehen ausschliesslich auf den th (13 Regeln, keine auf td).
+          Ohne thead als erste Zeile bricht die feste Breite.
+       2. setColumnOrder() sortiert die th-Elemente ueber ihr data-col.
+     Deshalb: Inhalt unsichtbar, Zeile faellt auf 0 zusammen, Breiten bleiben. */
+  thead tr {
+    border-bottom: none;
+  }
+
+  thead th {
+    /* HORIZONTALES Padding MUSS bleiben (5px, wie im Body): bei content-box +
+       table-layout:fixed zaehlt das Padding der ersten Zeile zur Spaltenbreite.
+       padding:0 haette alle Spalten um 10px verschmaelert. Nur vertikal auf 0 +
+       Text unsichtbar -> Zeile kollabiert, Spaltenbreiten bleiben identisch. */
+    padding: 0 5px;
+    font-size: 0;
+    line-height: 0;
+    color: transparent;
+    border: none;
+  }
+
+  th, td {
+    padding: 2px 5px;   /* wie Standings — engere Spaltenabstaende */
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  th {
+    font-size: calc(10px * var(--font-scale, 1));
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: #6b7280;
+    font-weight: 500;
+    padding: 5px 5px 4px;   /* wie Standings */
+  }
+
+  /* ── Feste Spaltenbreiten — VERBINDLICH ───────────────────────────────
+     Jede Spalte ist auf ihren WORST-CASE-Inhalt dimensioniert (in der echten
+     Schrift ausgemessen, + kleine Luft). Zusammen mit table-layout:fixed steht
+     die Overlay-Breite damit ab dem ersten Frame fest und aendert sich NIE —
+     egal ob eine Zelle leer ist, ob eine Zeit erscheint oder ob ein Auto 999s
+     statt 99s an der Box stand.
+     Aendert sich ein Inhaltsformat, hier den Worst-Case anpassen — nicht
+     woanders tricksen. Werte sind content-box; Padding (2x5px) kommt oben drauf.
+
+       Spalte      Worst-Case     gemessen
+       pos         "999"            25
+       car         "#999"           33
+       name        variabel        132  (laengere Namen faden rechts aus)
+       tyre        "99" im Ring     25
+       brand       Logo 28px        30
+       lic         "WC 99.9K"       62
+       gap         "-999.9"         41
+       best/last   "99:99:999"      62
+       delta       "+99.999"        53
+       pit-stops   "99"             19
+       pit-time    "999s"           31
+       pit-status  "P"              15
+     ------------------------------------------------------------------- */
+  th.pos        { width: calc(26px  * var(--font-scale, 1)); text-align: right; }
+  th.car        { width: calc(34px  * var(--font-scale, 1)); text-align: right; }
+  th.name       { width: calc(132px * var(--font-scale, 1)); }
+  th.tyre       { width: calc(26px  * var(--font-scale, 1)); text-align: center; }
+  th.brand      { width: calc(30px  * var(--font-scale, 1)); text-align: center; }
+  th.lic        { width: calc(64px  * var(--font-scale, 1)); text-align: center; }
+  th.gap        { width: calc(44px  * var(--font-scale, 1)); text-align: right; }
+  th.delta      { width: calc(54px  * var(--font-scale, 1)); text-align: right; }
+  th.best-lap   { width: calc(64px  * var(--font-scale, 1)); text-align: right; }
+  th.last-lap   { width: calc(64px  * var(--font-scale, 1)); text-align: right; }
+  th.pit-stops  { width: calc(22px  * var(--font-scale, 1)); text-align: right; }
+  th.pit-time   { width: calc(34px  * var(--font-scale, 1)); text-align: right; }
+  th.pit-status { width: calc(18px  * var(--font-scale, 1)); text-align: center; }
+
+  /* Zeilen-Trenner: 0.05 war auf dunklem Grund praktisch unsichtbar (Abstand ~20
+     zur Grundfarbe). 0.10 trennt die Zeilen erkennbar, ohne die Tabelle unruhig
+     zu machen — im Rennen zaehlt schnelles Zeilen-Erfassen. */
+  tbody tr {
+    border-bottom: 1px solid rgba(255,255,255,0.10);
+  }
+
+  tbody tr:last-child { border-bottom: none; }
+
+  /* Eigene Zeile: BEWUSST farbton-NEUTRAL, nicht getoent.
+     Vorher rgba(59,130,246,0.18) = praktisch dasselbe Blau wie "eine Runde
+     zurueck" (rgba(40,100,220,0.35)), nur blasser -> auf dunklem Grund kaum
+     unterscheidbar. Ein anderer Farbton loest das NICHT: Rot und Blau sind beide
+     durch die Rundendifferenz belegt (Orange kollidiert mit Rot, Amber ebenso).
+     Also hebt der Hintergrund die Zeile nur neutral an, und die Identitaet traegt
+     der Akzent-Balken links — ein Merkmal, das eine Datenzeile strukturell nicht
+     haben kann, weil die Faerbung dort nur den Hintergrund setzt. */
+  tbody tr.me-row {
+    background: rgba(255, 255, 255, 0.10);
+    box-shadow: inset 3px 0 0 0 #e0623f;
+  }
+
+  td.car-cell,
+  td.pos-cell,
+  td.gap-cell {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-size: calc(13px * var(--font-scale, 1));
+  }
+
+  td.car-cell {
+    font-weight: 600;
+    color: #6b7280;
+  }
+
+  td.pos-cell {
+    font-weight: 700;
+    color: #e5e7eb;
+  }
+
+  td.name-cell {
+    overflow: hidden;
+    /* Fade statt Ellipsis: langer Name laeuft rechts sanft aus (kein "..."). */
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 26px * var(--font-scale, 1)), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 26px * var(--font-scale, 1)), transparent);
+    /* MUSS exakt der th.name-Breite entsprechen. Ein groesseres max-width waere
+       unter table-layout:fixed eine Wachstums-Luecke: der Browser skaliert die
+       Spalte dann bis dorthin am Inhalt (langer Name -> Overlay wird breiter).
+       Deshalb width == max-width == th.name. */
+    width: calc(132px * var(--font-scale, 1));
+    max-width: calc(132px * var(--font-scale, 1));
+    font-size: calc(13px * var(--font-scale, 1));
+    font-weight: 600;
+  }
+
+  td.team-cell {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 110px;
+    font-size: calc(13px * var(--font-scale, 1));
+    font-weight: 600;
+    color: var(--text-main, #e5e7eb);
+    white-space: nowrap;
+  }
+
+  td.name-cell span.you-tag {
+    font-weight: 700;
+    color: #bfdbfe;
+  }
+
+  td.brand-cell {
+    text-align: center;
+    padding: 1px 3px;
+  }
+
+  .brand-logo {
+    width: 28px;
+    height: 18px;
+    object-fit: contain;
+    vertical-align: middle;
+    display: inline-block;
+    background: rgba(255,255,255,0.10);
+    border-radius: 3px;
+    padding: 1px 3px;
+    box-sizing: border-box;
+  }
+  .brand-mark {
+    vertical-align: middle;
+    display: inline-block;
+  }
+
+  td.tyre-cell {
+    text-align: center;
+  }
+
+  .gap-positive { color: #4ade80; }
+  .gap-negative { color: #f97373; }
+
+  /* Lizenz-Badge (Lic + iRating) — wie im Standings */
+  td.lic-cell { text-align: center; }
+  .lic-badge {
+    display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+    height: 17px; padding: 0 5px; border-radius: 4px;
+    font-size: calc(11px * var(--font-scale, 1));
+    font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
+  }
+  .lic-rookie { background: rgba(192,0,0,0.85);   color: #fff; }
+  .lic-d      { background: rgba(255,140,0,0.85); color: #111; }
+  .lic-c      { background: rgba(220,180,0,0.85); color: #111; }
+  .lic-b      { background: rgba(0,158,64,0.85);  color: #fff; }
+  .lic-a      { background: rgba(0,100,190,0.85); color: #fff; }
+  .lic-pro    { background: rgba(20,20,20,0.95);  color: #f9fafb; outline: 1px solid rgba(200,200,200,0.4); }
+
+  .tyre-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid #ffffff;   /* Trocken = weisser Rand */
+    background: transparent;
+    font-size: calc(9px * var(--font-scale, 1));
+    font-weight: 700;
+    color: #e5e7eb;              /* Stint-Zahl in der Mitte */
+    box-sizing: border-box;
+  }
+
+  .tyre-dot.wet {
+    border-color: #3b82f6;       /* Regen = blauer Rand */
+  }
+
+  .cls-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.07);
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cls-pill span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .empty-row td {
+    padding: 8px 6px;
+    text-align: center;
+    font-size: calc(13px * var(--font-scale, 1));
+    color: #6b7280;
+  }
+
+  .env-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 4px -10px 0 -10px;
+    padding: 6px 14px;
+    font-size: calc(14px * var(--font-scale, 1));
+    color: #9ca3af;
+    background: rgba(255,255,255,0.04);
+    border-radius: 0;
+    border-top: 1px solid rgba(255,255,255,0.07);
+    border-bottom: none;
+  }
+
+  .env-left,
+  .env-center {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .env-right {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+
+  .env-left {
+    justify-content: flex-start;
+  }
+
+  .env-center {
+    justify-content: center;
+  }
+
+  .env-item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+
+  .env-label {
+    text-transform: none;
+    letter-spacing: 0.02em;
+    font-size: calc(13px * var(--font-scale, 1));
+    font-weight: 600;
+    color: #e5e7eb;
+  }
+
+  .env-value {
+    font-variant-numeric: tabular-nums;
+    font-size: calc(13px * var(--font-scale, 1));
+    font-weight: 600;
+    color: #e5e7eb;
+  }
+
+  .env-sep {
+    opacity: 0.4;
+    font-size: calc(12px * var(--font-scale, 1));
+    margin: 0 4px;
+  }
+
+  #track-wetness-container {
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+
+  #track-wetness-container .env-item {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  #track-wetness-label {
+    display: inline-block;
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+  }
+
+  .wet-scale {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    gap: 2px;
+    margin-left: 4px;
+  }
+
+  .wet-box {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    border: 1px solid rgba(148, 163, 184, 0.5);
+    background: transparent;
+  }
+  </style>
+
+</head>
+<body>
+  <div id="relative-wrapper" class="relative-wrapper">
+    <div id="relative-root" class="relative-root">
+
+      <!-- OBERSTE ZEILE: dynamisch befüllbar (Header-Felder) -->
+      <div id="header-fields" class="env-bar session-info-bar"></div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th class="pos"        data-col="pos">POS</th>
+              <th class="car"        data-col="car_number">CAR#</th>
+              <th class="name"       data-col="name">NAME</th>
+              <th class="tyre"       data-col="tyre">TYRE</th>
+              <th class="brand"      data-col="car_logo"></th>
+              <th class="lic"        data-col="license">LIC / IR</th>
+              <th class="gap"        data-col="gap">INT</th>
+              <th class="delta"      data-col="delta">DELTA</th>
+              <th class="best-lap"   data-col="best_lap">BEST</th>
+              <th class="last-lap"   data-col="last_lap">LAST</th>
+              <th class="pit-stops"  data-col="pit_stops">PTS</th>
+              <th class="pit-time"   data-col="pit_time">PIT T.</th>
+              <th class="pit-status" data-col="pit_status">Pit</th>
+            </tr>
+          </thead>
+          <tbody id="relative-body">
+            <tr class="empty-row">
+              <td colspan="6">Keine Relativ-Daten verf&uuml;gbar&hellip;</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- UNTERE ZEILE: dynamisch befüllbar (Footer-Felder) -->
+      <div id="footer-fields" class="env-bar"></div>
+
+    </div>
+    <div id="relative-resizer" class="relative-resizer"></div>
+  </div>
+
+  <script src="overlay-persistence.js"></script>
+  <script>
+    const OFFLINE_MODE = false;
+    const _wsHost = (location.hostname && location.hostname !== 'localhost') ? location.hostname : '127.0.0.1';
+    const WS_URL = `ws://${_wsHost}:8765`;
+
+    const relativeWrapper = document.getElementById("relative-wrapper");
+    const relativeResizer = document.getElementById("relative-resizer");
+    const relativeRoot    = document.getElementById("relative-root");
+
+    const tbody           = document.getElementById("relative-body");
+
+    const sessionIncEl    = document.getElementById("session-inc");
+    const localTimeEl     = document.getElementById("local-time");
+    const sessionSofEl    = document.getElementById("session-sof");
+
+    const airTempEl       = document.getElementById("air-temp");
+    const trackTempEl     = document.getElementById("track-temp");
+    const trackWetLabelEl = document.getElementById("track-wetness-label");
+    const trackWetContainerEl = document.getElementById("track-wetness-container");
+
+    const persist = createOverlayPersistence('relative');
+
+    let socket = null;
+    let reconnectTimer = null;
+
+    let relScale = 1;
+    let userScaleSet = false;   // true wenn Scale aus Storage oder manuellem Resize kommt
+    let isResizingRel = false;
+    let resizeStartX = 0;
+    let startScale = 1;
+    let baseWidth = null;
+
+    window.addEventListener('DOMContentLoaded', () => {
+        const saved = persist.restore();
+        if (saved !== null) {
+            relScale = saved;
+            userScaleSet = true;
+            if (relativeWrapper) relativeWrapper.style.transform = `scale(${relScale})`;
+        }
+    });
+
+    window.setEditMode = function(edit) {
+      if (edit) {
+        relativeWrapper.classList.add("edit-mode");
+        relativeRoot.classList.add("edit-mode");
+      } else {
+        relativeWrapper.classList.remove("edit-mode");
+        relativeRoot.classList.remove("edit-mode");
+      }
+    };
+
+    function autoFitScale() {
+      // Wenn der User eine Scale manuell gesetzt oder aus Storage geladen hat,
+      // nicht Ã¼berschreiben â€” sonst springt die Breite bei jedem Daten-Update.
+      if (userScaleSet) return;
+      if (!relativeWrapper || !relativeRoot) return;
+
+      relScale = 1;
+      relativeWrapper.style.transform = "scale(1)";
+
+      const rootRect = relativeRoot.getBoundingClientRect();
+      const availW = window.innerWidth;
+      const availH = window.innerHeight;
+
+      const scaleW = availW / rootRect.width;
+      const scaleH = availH / rootRect.height;
+
+      let scale = Math.min(scaleW, scaleH);
+      if (!Number.isFinite(scale) || scale <= 0) {
+        scale = 1;
+      }
+      if (scale > 1) scale = 1;
+
+      relScale = scale;
+      relativeWrapper.style.transform = `scale(${relScale})`;
+    }
+
+    window.addEventListener("resize", autoFitScale);
+
+    function onRelResize(e) {
+      if (!isResizingRel || !baseWidth) return;
+      const dx = e.clientX - resizeStartX;
+      let newScale = startScale + dx / baseWidth;
+      if (newScale < 0.5) newScale = 0.5;
+      if (newScale > 2.0) newScale = 2.0;
+      relScale = newScale;
+      relativeWrapper.style.transform = `scale(${relScale})`;
+      persist.setScale(relScale);
+    }
+
+    function stopRelResize() {
+      if (!isResizingRel) return;
+      isResizingRel = false;
+      userScaleSet = true;
+      persist.saveScale(relScale);
+      document.removeEventListener("mousemove", onRelResize);
+      document.removeEventListener("mouseup", stopRelResize);
+    }
+
+    if (relativeWrapper && relativeResizer) {
+      relativeResizer.addEventListener("mousedown", (e) => {
+        isResizingRel = true;
+        resizeStartX = e.clientX;
+        startScale = relScale;
+        const rect = relativeWrapper.getBoundingClientRect();
+        baseWidth = rect.width / relScale;
+        document.addEventListener("mousemove", onRelResize);
+        document.addEventListener("mouseup", stopRelResize);
+        e.preventDefault();
+        e.stopPropagation();
+      });
+    }
+
+    function updateLocalClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const ss = String(now.getSeconds()).padStart(2, "0");
+      const txt = `${hh}:${mm}:${ss}`;
+      document.querySelectorAll('.env-item[data-field="local_time"] .env-value')
+        .forEach(el => { el.textContent = txt; });
+    }
+    updateLocalClock();
+    setInterval(updateLocalClock, 1000);
+
+    // Eigene, vereinfachte Marken-Tiles (keine geschützten Original-Logos).
+    const BRAND_LOGO = {
+      "BMW": "bmw", "Porsche": "Porsche.png", "Ferrari": "ferrari.png",
+      "Mercedes": "mercedes", "Mercedes-AMG": "mercedes",
+      "Audi": "audi", "McLaren": "McLaren.png", "Lamborghini": "Lamborghini.png",
+      "Ford": "ford", "Chevrolet": "chevrolet.png", "Cadillac": "Cadillac.png",
+      "Acura": "acura", "Aston Martin": "Aston_Martin.png", "Toyota": "toyota",
+      "Honda": "honda", "Dallara": "dallara.png", "Oreca": "oreca",
+      "Nissan": "nissan", "Volkswagen": "volkswagen", "Hyundai": "hyundai",
+      "Kia": "kia.png", "Mazda": "Mazda.png", "Buick": "buick", "Pontiac": "pontiac",
+      "Renault": "renault", "Lotus": "lotus", "Ruf": "ruf", "Williams": "williams",
+      "Radical": "radical",
+    };
+
+    function classTag(full) {
+      const s = String(full || "").toUpperCase();
+      const tags = ["GTP", "LMP", "GT3", "GT4", "GTE", "TCR", "GT2", "GT1"];
+      for (const t of tags) { if (s.includes(t)) return t; }
+      return (s.split(/\s+/)[0] || s).slice(0, 3).padEnd(3, " ");
+    }
+
+    let _sessionIsRace = false;   // gesetzt aus session_info.type; steuert die Rundendiff-Färbung
+
+    // esc(): entschaerft spielerkontrollierte Strings (Fahrer-/Team-Name, Startnummer)
+    // vor dem Einsetzen in innerHTML -> verhindert HTML/JS-Injektion (XSS).
+    function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+    function carMark(brand) {
+      const logo = BRAND_LOGO[brand];
+      if (logo) {
+        const file = logo.includes('.') ? logo : logo + '.svg';
+        const abbr = (brand || "").substring(0, 3).toUpperCase();
+        return `<img class="brand-logo" src="logos/${file}" alt="${brand}" onerror="this.outerHTML='<span style=&quot;font-size: calc(9px * var(--font-scale, 1));color:#6b7280;&quot;>${abbr}</span>'">`;
+      }
+      const abbr = (brand || "").substring(0, 3).toUpperCase();
+      return `<span style="font-size: calc(9px * var(--font-scale, 1));color:#6b7280;">${abbr}</span>`;
+    }
+
+    function renderRelative(relativeList) {
+      if (!Array.isArray(relativeList) || !relativeList.length) {
+        tbody.innerHTML = `
+          <tr class="empty-row">
+            <td colspan="6">Keine Relativ-Daten verf&uuml;gbar&hellip;</td>
+          </tr>
+        `;
+        autoFitScale();
+        return;
+      }
+
+      // WICHTIG: Reihenfolge jetzt 1:1 vom Server Ã¼bernehmen,
+      // damit dein Builder die Mitte/Sortierung vorgibt.
+      const view = relativeList;
+
+      const rowsHtml = view.map(row => {
+        const carNum = row.car_number ?? row.carNumber ?? row.carNo ?? row.car_idx ?? "";
+        const pos = row.pos ?? row.race_pos ?? "";
+        const classColor = row.car_class_color || "#888888";
+        const name = row.name || "";
+        const displayName = name;
+        const gap = row.gap ?? "--.-";
+        const cls = row.car_class || "";
+        const brand = row.car_brand || row.car_class || "";
+        const classFull = row.car_class_full || row.car_class || "";
+        const tyre = row.tyre ?? row.tire ?? row.tyre_compound ?? row.tyreCompound ?? "";
+        const tyreNorm = String(tyre).toLowerCase();
+        // Ring-Rand: weiss = Trocken (Default), blau = Regen
+        const tyreClass = (tyreNorm.includes("wet") || tyreNorm === "w") ? "wet" : "dry";
+        const isMe = !!row.me;
+
+        const gapDisplay = gap.replace(/^[+-]/, "");
+        // Rundendifferenz-Faerbung: ganzzahliges lap_diff als Gate, kontinuierliches
+        // rel_laps vom Builder ((their_lap+their_pct)-(my_lap+my_pct)) unterdrueckt
+        // das Ziellinien-Artefakt. Faerben nur wenn (a) echt andere Runde
+        // (lap_diff != 0) UND (b) |rel_laps| >= 0.5. Damit: echtes Ueberrunden sofort
+        // rot (rel ~ 1.0, Auto neben mir), S/F-Staffel (lap_diff = ±1 aber rel ~ 0)
+        // unterdrueckt, Autos auf DERSELBER Runde (lap_diff = 0) nie gefaerbt.
+        const relLaps = row.rel_laps ?? 0;
+        const intLap  = row.lap_diff ?? 0;
+        const isRealLapDiff = intLap !== 0 && Math.abs(relLaps) >= 0.5;
+        const lapBg = _sessionIsRace && !isMe && isRealLapDiff && relLaps > 0 ? "rgba(220,40,40,0.35)"
+                    : _sessionIsRace && !isMe && isRealLapDiff && relLaps < 0 ? "rgba(40,100,220,0.35)"
+                    : "";
+
+        const nameHtml = isMe
+          ? `<span class="you-tag">${esc(displayName)}</span>`
+          : `<span>${esc(displayName)}</span>`;
+        const pitStops  = row.pit_stops  != null ? row.pit_stops  : "--";
+        // Stint-Runden stehen jetzt in der Mitte des Reifen-Rings
+        const stintVal  = row.stint_laps != null ? row.stint_laps : "";
+        const tyreHtml  = name ? `<span class="tyre-dot ${tyreClass}">${stintVal}</span>` : "";
+        const pitTime   = row.pit_time   != null ? Math.round(row.pit_time) + "s" : "--";
+        const onPit     = row.pit_status === "pit" ? `<span style="color:#fde047;font-weight:700;">P</span>` : "";
+        const lastLapFmt = row.last_lap > 0 ? formatLapTime(row.last_lap) : "--:--";
+        const bestLapFmt = row.best_lap > 0 ? formatLapTime(row.best_lap) : "--:--";
+
+        // Lizenz-Badge (Lic + iRating) — wie im Standings
+        const lic       = row.license ?? "";
+        const iraw      = Number.isFinite(row.irating) ? row.irating : null;
+        const irStr     = iraw != null ? formatIRating(iraw) : "";
+        const licLetter = lic ? String(lic).trim().toUpperCase().charAt(0) : "";
+        const licText   = [licLetter, irStr].filter(Boolean).join(" ");
+        const licHtml   = (name && (licText || licenseClass(lic)))
+          ? `<div class="lic-badge ${licenseClass(lic)}">${licText}</div>` : "";
+
+        return `
+          <tr class="${isMe ? "me-row" : ""}" ${lapBg ? `style="background:${lapBg};"` : ""}>
+            <td class="pos-cell"  data-col="pos"        style="border-left:3px solid ${classColor};padding-left:6px;">${pos}</td>
+            <td class="car-cell"  data-col="car_number">${esc(carNum)}</td>
+            <td class="name-cell" data-col="name"       >${nameHtml}</td>
+            <td class="tyre-cell" data-col="tyre"       >${tyreHtml}</td>
+            <td class="brand-cell" data-col="car_logo">${carMark(brand)}</td>
+            <td class="lic-cell"   data-col="license"   >${licHtml}</td>
+            <td class="gap-cell"  data-col="gap"        ><span>${gapDisplay}</span></td>
+            <td style="text-align:right;font-variant-numeric:tabular-nums;" data-col="delta"      >${row.delta ?? "--.-"}</td>
+            <td style="text-align:right;font-variant-numeric:tabular-nums;font-size: calc(12px * var(--font-scale, 1));" data-col="best_lap"   >${bestLapFmt}</td>
+            <td style="text-align:right;font-variant-numeric:tabular-nums;font-size: calc(12px * var(--font-scale, 1));" data-col="last_lap"   >${lastLapFmt}</td>
+            <td style="text-align:right;font-variant-numeric:tabular-nums;" data-col="pit_stops"  >${pitStops}</td>
+            <td style="text-align:right;font-variant-numeric:tabular-nums;" data-col="pit_time"   >${pitTime}</td>
+            <td style="text-align:center;"                                  data-col="pit_status" >${onPit}</td>
+          </tr>
+        `;
+      }).join("");
+
+      tbody.innerHTML = rowsHtml;
+      if (_colOrder.length) window.setColumnOrder(_colOrder);
+      autoFitScale();
+    }
+
+    function applySessionInfo(info, payload, relativeList) {
+      if (!info) info = {};
+      payload = payload || {};
+      relativeList = Array.isArray(relativeList) ? relativeList : [];
+
+      const sofRaw =
+        info.sof ??
+        info.strength_of_field ??
+        null;
+
+      let sofText = "-";
+      const sofNum = Number(sofRaw);
+      if (Number.isFinite(sofNum) && sofNum > 0) {
+        sofText = String(Math.round(sofNum));
+      }
+
+      if (sessionSofEl) {
+        sessionSofEl.textContent = sofText;
+      }
+
+      let incRaw =
+        info.incidents ??
+        info.my_incidents ??
+        info.inc_count ??
+        info.incident_count ??
+        payload.incidents ??
+        payload.inc ??
+        payload.my_incidents ??
+        payload.driver_incidents ??
+        null;
+
+      if ((incRaw === null || incRaw === undefined) && relativeList.length > 0) {
+        const meRow = relativeList.find(r => r && r.me);
+        if (meRow && meRow.inc !== undefined && meRow.inc !== null) {
+          incRaw = meRow.inc;
+        }
+      }
+
+      let incText = "-";
+      const incNum = Number(incRaw);
+      if (Number.isFinite(incNum) && incNum >= 0) {
+        incText = String(incNum);
+      } else if (incRaw !== null && incRaw !== undefined) {
+        incText = String(incRaw);
+      }
+
+      if (sessionIncEl) {
+        sessionIncEl.textContent = incText;
+      }
+    }
+
+    function applyEnv(payload) {
+      const air = payload.air_temp ?? payload.AirTemp ?? payload.airTemp;
+      const track = payload.track_temp ?? payload.TrackTemp ?? payload.trackTemp;
+
+      const wetIndexRaw = payload.track_wetness_idx ?? payload.trackWetnessIdx ?? null;
+
+      const wetLabelFromPayload = payload.track_wet_label ?? payload.trackWetLabel;
+      let wetBucketFromPayload = payload.track_wet_bucket ?? payload.trackWetBucket;
+      const wetColorFromPayload = payload.track_wet_color ?? payload.trackWetColor;
+
+      const wetRawLegacy = payload.track_wetness
+        ?? payload.TrackWetness
+        ?? payload.trackWetness
+        ?? payload.track_wet_pct
+        ?? payload.TrackWetPct
+        ?? null;
+
+      if (airTempEl && air !== undefined && air !== null) {
+        const val = Number(air);
+        airTempEl.innerHTML = Number.isFinite(val) ? `${val.toFixed(1)}&deg;C` : `${air}&deg;C`;
+      }
+
+      if (trackTempEl && track !== undefined && track !== null) {
+        const val = Number(track);
+        trackTempEl.innerHTML = Number.isFinite(val) ? `${val.toFixed(1)}&deg;C` : `${track}&deg;C`;
+      }
+
+      let effectiveLabel = "--";
+      let bucketFromIndex = null;
+
+      if (wetIndexRaw !== null && wetIndexRaw !== undefined) {
+        const idxNum = Number(wetIndexRaw);
+        if (Number.isFinite(idxNum)) {
+          const idx = Math.max(1, Math.min(7, Math.round(idxNum)));
+          switch (idx) {
+            case 1:
+              effectiveLabel = "Dry";
+              bucketFromIndex = "dry";
+              break;
+            case 2:
+              effectiveLabel = "Mostly Dry";
+              bucketFromIndex = "mostly_dry";
+              break;
+            case 3:
+              effectiveLabel = "Very lightly wet";
+              bucketFromIndex = "slightly_wet";
+              break;
+            case 4:
+              effectiveLabel = "Lightly wet";
+              bucketFromIndex = "moderately_wet";
+              break;
+            case 5:
+              effectiveLabel = "Moderately wet";
+              bucketFromIndex = "wet";
+              break;
+            case 6:
+              effectiveLabel = "Very wet";
+              bucketFromIndex = "heavy_wet";
+              break;
+            case 7:
+              effectiveLabel = "Extreme wet";
+              bucketFromIndex = "very_wet";
+              break;
+          }
+        }
+      }
+
+      if (effectiveLabel === "--") {
+        if (wetLabelFromPayload) {
+          effectiveLabel = wetLabelFromPayload;
+        } else if (wetRawLegacy !== null && wetRawLegacy !== undefined) {
+          let wetVal = Number(wetRawLegacy);
+          if (Number.isFinite(wetVal)) {
+            if (wetVal > 0 && wetVal <= 1.5) {
+              wetVal = wetVal * 100;
+            }
+            const pct = wetVal;
+            if (pct < 1)        effectiveLabel = "Dry";
+            else if (pct < 5)   effectiveLabel = "Mostly Dry";
+            else if (pct < 15)  effectiveLabel = "Very lightly wet";
+            else if (pct < 25)  effectiveLabel = "Lightly wet";
+            else if (pct < 40)  effectiveLabel = "Moderately wet";
+            else if (pct < 60)  effectiveLabel = "Very wet";
+            else                effectiveLabel = "Extreme wet";
+          } else {
+            effectiveLabel = String(wetRawLegacy);
+          }
+        }
+      }
+
+      if (trackWetLabelEl) {
+        trackWetLabelEl.textContent = effectiveLabel;
+      }
+
+      if (trackWetContainerEl) {
+        const boxes = Array.from(trackWetContainerEl.querySelectorAll(".wet-box"));
+        const levels = [
+          "dry",
+          "mostly_dry",
+          "slightly_wet",
+          "moderately_wet",
+          "wet",
+          "heavy_wet",
+          "very_wet",
+        ];
+
+        boxes.forEach((box) => {
+          box.style.background = "transparent";
+          box.style.borderColor = "rgba(148, 163, 184, 0.5)";
+        });
+
+        let bucket = bucketFromIndex;
+
+        if (!bucket && wetBucketFromPayload) {
+          bucket = String(wetBucketFromPayload).toLowerCase().replace(/\s+/g, "_");
+        }
+
+        if (!bucket && effectiveLabel && effectiveLabel !== "--") {
+          const l = effectiveLabel.toLowerCase();
+          if (l.includes("extreme"))        bucket = "very_wet";
+          else if (l.includes("very wet"))  bucket = "heavy_wet";
+          else if (l.includes("moderately"))bucket = "wet";
+          else if (l.includes("lightly"))   bucket = "moderately_wet";
+          else if (l.includes("very lightly")) bucket = "slightly_wet";
+          else if (l.includes("mostly"))    bucket = "mostly_dry";
+          else if (l.includes("dry"))       bucket = "dry";
+        }
+
+        if (!bucket && wetRawLegacy !== null && wetRawLegacy !== undefined) {
+          let w = Number(wetRawLegacy);
+          if (Number.isFinite(w)) {
+            if (w > 0 && w <= 1.5) {
+              w = w * 100;
+            }
+            const pct = w;
+            if (pct < 15)      bucket = "dry";
+            else if (pct < 25) bucket = "mostly_dry";
+            else if (pct < 35) bucket = "slightly_wet";
+            else if (pct < 45) bucket = "moderately_wet";
+            else if (pct < 55) bucket = "wet";
+            else if (pct < 65) bucket = "heavy_wet";
+            else               bucket = "very_wet";
+          }
+        }
+
+        if (bucket) {
+          if (!levels.includes(bucket)) {
+            const b = bucket.toLowerCase();
+            if (b.includes("extreme"))      bucket = "very_wet";
+            else if (b.includes("very"))    bucket = "heavy_wet";
+            else if (b.includes("moderately")) bucket = "wet";
+            else if (b.includes("light"))   bucket = "moderately_wet";
+            else if (b.includes("slight"))  bucket = "slightly_wet";
+            else if (b.includes("mostly"))  bucket = "mostly_dry";
+            else if (b.includes("dry"))     bucket = "dry";
+          }
+
+          const idx = levels.indexOf(bucket);
+          if (idx >= 0) {
+            const activeGreen = "#22c55e";
+            const activeBlue  = "#3b82f6";
+
+            boxes.forEach((box) => {
+              const level = box.dataset.level;
+              const levelIdx = levels.indexOf(level);
+              if (levelIdx === -1) return;
+
+              if (levelIdx <= idx) {
+                const color = wetColorFromPayload || (idx <= 1 ? activeGreen : activeBlue);
+                box.style.background = color;
+                box.style.borderColor = color;
+              }
+            });
+          }
+        }
+      }
+    }
+
+    // ── Konfigurierbare Header/Footer-Felder ──────────────────
+    function _fmtTempC(v){ const n=Number(v); return Number.isFinite(n)? n.toFixed(1)+"°C" : "--°C"; }
+    function _fmtClock(sec){ const n=Number(sec); if(!Number.isFinite(n)||n<0) return "--:--";
+      const h=Math.floor(n/3600), m=Math.floor((n%3600)/60), s=Math.floor(n%60);
+      return (h>0 ? h+":"+String(m).padStart(2,"0") : String(m)) + ":" + String(s).padStart(2,"0"); }
+    function _fmtDelta(v){ const n=Number(v); if(!Number.isFinite(n)) return "--"; return (n>=0?"+":"")+n.toFixed(2); }
+    function _fmtGap(v){ const n=Number(v); if(!Number.isFinite(n)) return "--"; return n.toFixed(1); }
+    function _fmtLap(v){ const n=Number(v); return (n>0)? formatLapTime(n) : "--:--"; }
+    function _fmtInt(v){ return (v!=null && v!=="")? String(v) : "-"; }
+    function _pickInc(p){
+      const info = p.session_info || p.session || {};
+      let inc = info.incidents ?? info.my_incidents ?? p.incidents ?? p.my_incidents ?? null;
+      if (inc==null){ const me=(p.relative||[]).find(r=>r&&r.me); if(me&&me.inc!=null) inc=me.inc; }
+      return inc;
+    }
+    const _ST = p => p.strategy || {};
+
+    const FIELD_REGISTRY = {
+      inc:         { label:"Inc",       get:p=>_pickInc(p),                  fmt:v=>v??"-" },
+      local_time:  { label:"Time",      clock:true },
+      sof:         { label:"SoF",       get:p=>(p.session_info||{}).sof,     fmt:v=>{const n=Number(v); return n>0?String(Math.round(n)):"-";} },
+      session_type:{ label:"Session",   get:p=>(p.session_info||{}).type,    fmt:v=>v||"-" },
+      time_left:   { label:"Restzeit",  get:p=>(p.session_info||{}).time_left, fmt:_fmtClock },
+      laps_left:   { label:"Rest-Rdn",  get:p=>_ST(p).laps_to_finish,        fmt:_fmtInt },
+      lap_number:  { label:"Runde",     get:p=>_ST(p).lap_number,            fmt:_fmtInt },
+      pos_overall: { label:"Pos",       get:p=>_ST(p).overall_position,      fmt:v=>v?"P"+v:"-" },
+      pos_class:   { label:"Pos Kl.",   get:p=>_ST(p).class_position,        fmt:v=>v?"P"+v:"-" },
+      last_lap:    { label:"Last",      get:p=>_ST(p).last_lap_time,         fmt:_fmtLap },
+      best_lap:    { label:"Best",      get:p=>_ST(p).best_lap_time,         fmt:_fmtLap },
+      delta_best:  { label:"Delta",     get:p=>_ST(p).delta_to_best,         fmt:_fmtDelta },
+      fuel_level:  { label:"Sprit",     get:p=>_ST(p).fuel_level,            fmt:v=>{const n=Number(v); return Number.isFinite(n)?n.toFixed(1)+"L":"-";} },
+      fuel_laps:   { label:"Sprit-Rdn", get:p=>_ST(p).laps_remaining,        fmt:v=>{const n=Number(v); return Number.isFinite(n)?String(Math.floor(n)):"-";} },
+      fuel_per_lap:{ label:"Verbr.",    get:p=>_ST(p).avg_fuel_per_lap,      fmt:v=>{const n=Number(v); return Number.isFinite(n)?n.toFixed(2):"-";} },
+      pit_in:      { label:"Pit in",    get:p=>_ST(p).pit_in_on_lap,         fmt:v=>v?"L"+v:"-" },
+      stops_left:  { label:"Stops",     get:p=>_ST(p).pit_stops_left,        fmt:_fmtInt },
+      stint_done:  { label:"Stint",     get:p=>_ST(p).stint_laps_done,       fmt:_fmtInt },
+      air_temp:    { label:"Air",       get:p=>p.air_temp ?? p.AirTemp,      fmt:_fmtTempC },
+      track_temp:  { label:"Track",     get:p=>p.track_temp ?? p.TrackTemp,  fmt:_fmtTempC },
+      wetness:     { label:"Wetness",   wetness:true },
+      gap_ahead:   { label:"Gap +",     get:p=>_ST(p).gap_class_ahead,       fmt:_fmtGap },
+      gap_behind:  { label:"Gap -",     get:p=>_ST(p).gap_class_behind,      fmt:_fmtGap },
+    };
+
+    const WET_LEVELS = ["dry","mostly_dry","slightly_wet","moderately_wet","wet","heavy_wet","very_wet"];
+    const WET_LABELS = {1:"Dry",2:"Mostly Dry",3:"Very lightly wet",4:"Lightly wet",5:"Moderately wet",6:"Very wet",7:"Extreme wet"};
+    function _wetInfo(p){
+      let idx = p.track_wetness_idx ?? p.trackWetnessIdx;
+      let bucket = p.track_wet_bucket ?? p.trackWetBucket;
+      const color = p.track_wet_color ?? p.trackWetColor;
+      let label = p.track_wet_label ?? p.trackWetLabel;
+      const n = Number(idx);
+      if (Number.isFinite(n)){ const i=Math.max(1,Math.min(7,Math.round(n)));
+        if(!label) label=WET_LABELS[i]; if(!bucket) bucket=WET_LEVELS[i-1]; }
+      return { bucket, color, label: label || "--" };
+    }
+
+    let _headerFields = ["inc","local_time","sof"];
+    let _footerFields = ["air_temp","track_temp","wetness"];
+    const _headerC = document.getElementById("header-fields");
+    const _footerC = document.getElementById("footer-fields");
+
+    function _buildFieldRow(container, keys){
+      if (!container) return;
+      container.innerHTML = "";
+      keys.forEach((k, i) => {
+        const def = FIELD_REGISTRY[k];
+        if (!def) return;
+        if (i > 0){ const sep=document.createElement("span"); sep.className="env-sep"; sep.textContent="|"; container.appendChild(sep); }
+        const item = document.createElement("div");
+        item.className = "env-item"; item.dataset.field = k;
+        if (def.wetness){
+          item.innerHTML = `<span class="env-label">${def.label}:</span>`
+            + `<span class="env-value wet-label">--</span>`
+            + `<span class="wet-scale">` + WET_LEVELS.map(l=>`<span class="wet-box" data-level="${l}"></span>`).join("") + `</span>`;
+        } else {
+          item.innerHTML = `<span class="env-label">${def.label}:</span><span class="env-value">--</span>`;
+        }
+        container.appendChild(item);
+      });
+    }
+    function _fillWet(item, payload){
+      const info = _wetInfo(payload);
+      const lbl = item.querySelector(".wet-label"); if (lbl) lbl.textContent = info.label;
+      const boxes = item.querySelectorAll(".wet-box");
+      boxes.forEach(b=>{ b.style.background="transparent"; b.style.borderColor="rgba(148,163,184,0.5)"; });
+      const idx = info.bucket ? WET_LEVELS.indexOf(info.bucket) : -1;
+      if (idx >= 0){
+        const color = info.color || (idx <= 1 ? "#22c55e" : "#3b82f6");
+        boxes.forEach(b=>{ const li=WET_LEVELS.indexOf(b.dataset.level); if(li>=0 && li<=idx){ b.style.background=color; b.style.borderColor=color; } });
+      }
+    }
+    function _updateFieldRow(container, payload){
+      if (!container) return;
+      container.querySelectorAll(".env-item").forEach(item=>{
+        const k = item.dataset.field; const def = FIELD_REGISTRY[k]; if (!def) return;
+        if (def.clock) return;                 // Uhr läuft per Intervall
+        if (def.wetness){ _fillWet(item, payload); return; }
+        const span = item.querySelector(".env-value");
+        if (span){ let v; try { v = def.get(payload); } catch(e){ v = null; } span.textContent = def.fmt ? def.fmt(v) : (v ?? "--"); }
+      });
+    }
+    function renderFields(payload){ _updateFieldRow(_headerC, payload); _updateFieldRow(_footerC, payload); }
+
+    window.setHeaderFields = function(keys){ if (Array.isArray(keys)) _headerFields = keys.slice(); _buildFieldRow(_headerC, _headerFields); };
+    window.setFooterFields = function(keys){ if (Array.isArray(keys)) _footerFields = keys.slice(); _buildFieldRow(_footerC, _footerFields); };
+
+    _buildFieldRow(_headerC, _headerFields);
+    _buildFieldRow(_footerC, _footerFields);
+
+    function applyPayload(payload) {
+      if (!payload || typeof payload !== "object") return;
+      document.body.style.visibility = _shouldShow(payload.connected, payload.is_replay) ? 'visible' : 'hidden';
+
+      // Rundendiff-Färbung (blau/rot) nur im Rennen, nicht im Training/Quali
+      const sessType = String(((payload.session_info || payload.session || {}).type) || "");
+      _sessionIsRace = /race/i.test(sessType);
+
+      const relList = payload.relative || payload.rel || [];
+      renderRelative(relList);
+
+      renderFields(payload);
+    }
+
+    // ── Overlay-Konfiguration aus dem Payload ────────
+    // Der Manager spritzt Spalten/Felder/Schriftgröße per runJavaScript nur in
+    // seine EIGENEN Fenster. Eine Browser-Quelle in OBS lädt dieselbe HTML über
+    // HTTP und bekam diese Injektion nie — sie blieb auf den Defaults hier im
+    // File stehen und zeigte z.B. ausgeblendete Spalten weiterhin an. Der Server
+    // liefert die Konfig jetzt als `payload.ui.relative` mit, damit jeder Client
+    // gleich aussieht und Änderungen im Manager live durchschlagen.
+    // Der Payload kommt ~60x/s: nur bei echter Änderung neu aufbauen.
+    let _uiSig = "";
+    function applyUiConfig(payload) {
+      const u = payload && payload.ui && payload.ui.relative;
+      if (!u) return;
+      const sig = JSON.stringify(u);
+      if (sig === _uiSig) return;
+      _uiSig = sig;
+      if (u.columns       && window.setColumns)       window.setColumns(u.columns);
+      if (u.col_order     && window.setColumnOrder)   window.setColumnOrder(u.col_order);
+      if (u.header_fields && window.setHeaderFields)  window.setHeaderFields(u.header_fields);
+      if (u.footer_fields && window.setFooterFields)  window.setFooterFields(u.footer_fields);
+      if (typeof u.font_scale === "number")
+        document.documentElement.style.setProperty("--font-scale", u.font_scale.toFixed(3));
+    }
+
+    function handleMessage(evtData) {
+      try {
+        const payload = JSON.parse(evtData);
+        applyUiConfig(payload);
+        // Deckkraft: overlay-spezifischer Wert schlägt den globalen. Bewusst
+        // außerhalb der Signatur-Sperre, sonst würde die Zeile darunter den
+        // globalen Wert bei jedem Tick wieder drüberschreiben.
+        const uiOpacity = payload.ui && payload.ui.relative
+                        ? payload.ui.relative.opacity : undefined;
+        if (window.__applyCardBgAlpha)
+          window.__applyCardBgAlpha(typeof uiOpacity === "number"
+                                    ? uiOpacity : payload.card_bg_alpha);
+        applyPayload(payload);
+      } catch (e) {
+        console.error("Fehler beim Parsen der WebSocket-Nachricht:", e);
+      }
+    }
+
+    // ── Sichtbarkeits-Modus ──────────────────────────
+    window._visibilityMode = 'race_and_replay';
+    window.setVisibilityMode = function(mode) { window._visibilityMode = mode; };
+    function _shouldShow(connected, isReplay) {
+      const m = window._visibilityMode || 'race_and_replay';
+      if (m === 'always') return true;
+      if (!connected) return false;
+      if (m === 'race_and_replay') return true;
+      if (m === 'race')   return !isReplay;
+      if (m === 'replay') return !!isReplay;
+      return true;
+    }
+
+    function formatLapTime(value) {
+      const num = Number(value);
+      if (!Number.isFinite(num) || num <= 0) return "--:--";
+      const totalMs = Math.round(num * 1000);
+      const m  = Math.floor(totalMs / 60000);
+      const s  = Math.floor((totalMs % 60000) / 1000);
+      const ms = totalMs % 1000;
+      return `${m}:${String(s).padStart(2,"0")}.${String(ms).padStart(3,"0")}`;
+    }
+
+    // iRating immer in k: 501 -> 0.5K, 10900 -> 10.9K
+    function formatIRating(ir) {
+      if (!Number.isFinite(ir)) return "";
+      return (ir / 1000).toFixed(1) + "K";
+    }
+    // Lizenz-Buchstabe -> Badge-Farbklasse
+    function licenseClass(lic) {
+      if (!lic) return "";
+      const c = String(lic).trim().toUpperCase().charAt(0);
+      if (c === "R") return "lic-rookie";
+      if (c === "D") return "lic-d";
+      if (c === "C") return "lic-c";
+      if (c === "B") return "lic-b";
+      if (c === "A") return "lic-a";
+      if (c === "P") return "lic-pro";
+      return "";
+    }
+
+    // ── Spalten ein-/ausblenden ───────────────────────
+    let _colStyle = null;
+    window.setColumns = function(cfg) {
+      if (!_colStyle) {
+        _colStyle = document.createElement("style");
+        _colStyle.id = "col-visibility";
+        document.head.appendChild(_colStyle);
+      }
+      let css = "";
+      for (const [key, visible] of Object.entries(cfg)) {
+        if (!visible) css += `[data-col="${key}"] { display: none !important; }\n`;
+      }
+      _colStyle.textContent = css;
+    };
+
+    let _colOrder = [];
+    window.setColumnOrder = function(order) {
+      _colOrder = order;
+      const thead = document.querySelector("thead tr");
+      if (thead) {
+        order.forEach(key => {
+          const th = thead.querySelector(`[data-col="${key}"]`);
+          if (th) thead.appendChild(th);
+        });
+      }
+      document.querySelectorAll("tbody tr").forEach(tr => {
+        order.forEach(key => {
+          const td = tr.querySelector(`[data-col="${key}"]`);
+          if (td) tr.appendChild(td);
+        });
+      });
+    };
+
+    function connect() {
+      if (socket && socket.readyState === WebSocket.OPEN) return;
+
+      try {
+        socket = new WebSocket(WS_URL);
+      } catch (e) {
+        console.error("WebSocket-Verbindungsfehler (direkt beim Erzeugen):", e);
+        scheduleReconnect();
+        return;
+      }
+
+      socket.onopen = () => {
+        console.log("Relative-Overlay WebSocket verbunden");
+      };
+
+      socket.onmessage = (event) => {
+        handleMessage(event.data);
+      };
+
+      socket.onclose = () => {
+        console.log("Relative-Overlay WebSocket getrennt");
+        scheduleReconnect();
+      };
+
+      socket.onerror = (err) => {
+        console.error("WebSocket-Fehler:", err);
+      };
+    }
+
+    function scheduleReconnect() {
+      if (reconnectTimer) return;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        connect();
+      }, 1500);
+    }
+
+    if (OFFLINE_MODE) {
+      const demo = {
+        connected: true,
+        session_info: {
+          type: "Race",
+          time_left: 1800,
+          track_name: "Some Track",
+          series_name: "GT3",
+          sof: 2500,
+          car_count: 24,
+          incidents: 3,
+        },
+        air_temp: 22.3,
+        track_temp: 31.8,
+        track_wetness_idx: 1,
+        relative: [
+          { car_number: "23", pos: 5,  name: "Driver A", gap: "-1.2", car_class: "GT3", me: false, inc: 5 },
+          { car_number: "42", pos: 6,  name: "Ivo Laubscher", gap: "0.0",  car_class: "GT3", me: true,  inc: 7 },
+          { car_number: "99", pos: 7,  name: "Driver B", gap: "+0.8", car_class: "GT3", me: false, inc: 2 },
+        ],
+      };
+      applyPayload(demo);
+      autoFitScale();
+    } else {
+      connect();
+    }
+  </script>
+</body>
+</html>

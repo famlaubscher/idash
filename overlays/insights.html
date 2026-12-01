@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>iDash · Insights</title>
+<style>
+  :root{--bg:#0b0d11;--bg2:#14171d;--bg3:#1e242e;--border:#272e39;--text:#eef1f5;--text-dim:#98a1ad;
+    --accent:#e0623f;--green:#37d08a;--yellow:#f0b429;--font:"Inter Tight","Segoe UI",system-ui,-apple-system,sans-serif;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+  .wrap{width:100%;flex:1;min-height:0;display:flex;flex-direction:column}
+  /* Karten-Uebersicht bleibt lesbar zentriert, die Detail-Analyse nutzt die volle Breite */
+  #grid-view{flex:1;min-height:0;overflow-y:auto}
+  #grid-view>*{max-width:1120px;margin-left:auto;margin-right:auto}
+  #detail-view{flex:1;min-height:0;flex-direction:column}
+  header.top{background:var(--bg2);border-bottom:1px solid var(--border);padding:11px 20px;display:flex;align-items:center;flex-shrink:0}
+  /* Abstand ueber margin statt flex-gap — aeltere QtWebEngine (App) ignoriert
+     flex-gap und klebt sonst "Insights" und "Runden-Analyse" zusammen. */
+  header.top h1{font-size:15px;font-weight:700;margin-right:14px}
+  .sub{font-size:11px;color:var(--text-dim)}
+  .fake{margin-left:auto;font-size:11px;font-weight:700;color:var(--yellow);background:rgba(210,153,34,.14);border:1px solid rgba(210,153,34,.4);padding:3px 10px;border-radius:20px}
+
+  .ins-lead{padding:16px 16px 4px;font-size:12px;color:var(--text-dim)}
+  .ins-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:12px;padding:12px 16px 20px}
+  .ins-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px 15px;cursor:pointer;transition:.12s;text-align:left;color:var(--text);font-family:inherit;position:relative;overflow:hidden}
+  .ins-x{position:absolute;top:7px;right:8px;width:22px;height:22px;line-height:20px;text-align:center;border-radius:6px;color:var(--text-dim);font-size:17px;z-index:3;opacity:0;transition:.12s;cursor:pointer}
+  .ins-card:hover .ins-x{opacity:.75}
+  .ins-x:hover{opacity:1!important;background:rgba(224,98,63,.18);color:#e0623f}
+  .ins-flag{position:absolute;inset:0;opacity:.3;z-index:0;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000);mask-image:linear-gradient(90deg,transparent,#000)}
+  .ins-mini{position:absolute;top:11px;right:13px;opacity:.5;pointer-events:none;line-height:0;z-index:1}
+  .ins-card:hover .ins-mini{opacity:.85}
+  .ins-car,.ins-track{padding-right:70px}
+  .ins-car,.ins-track,.ins-meta{position:relative;z-index:1}
+  .ins-card:hover{border-color:var(--accent);background:#1a1f27;box-shadow:0 8px 22px -12px rgba(0,0,0,.7);transform:translateY(-1px)}
+  .ins-car{font-size:15px;font-weight:700;color:var(--text);margin-bottom:3px;letter-spacing:-.01em}
+  .ins-track{font-size:12px;color:var(--text-dim)}
+  .ins-meta{margin-top:12px;display:flex;align-items:center;font-size:11px;color:var(--text-dim)}
+  .ins-meta>*+*{margin-left:8px}   /* statt flex-gap (Chromium-83-App) */
+  .ins-badge{background:var(--bg3);border-radius:20px;padding:2px 9px;font-weight:600;color:var(--text)}
+  .ins-go{margin-left:auto;color:var(--accent);font-weight:700}
+
+  .det-head{display:flex;align-items:center;padding:11px 16px;border-bottom:1px solid var(--border);background:var(--bg2);flex-shrink:0}
+  .det-head>*+*{margin-left:14px}   /* statt flex-gap (Chromium-83-App ignoriert gap) */
+  .back{background:none;border:1px solid var(--border);color:var(--text-dim);border-radius:7px;padding:5px 11px;font-size:12px;cursor:pointer}
+  .back:hover{color:var(--text);border-color:#484f58}
+  .cmp-btn{background:#48CC80;border:1px solid #48CC80;color:#0b1411;font-weight:700;border-radius:6px;padding:6px 15px;font-size:12px;cursor:pointer;white-space:nowrap}
+  .cmp-btn:hover{background:#5ad991;border-color:#5ad991}
+  .cmp-btn:disabled{background:var(--bg3);border-color:var(--border);color:var(--text-dim);cursor:default}
+  .det-title{font-size:14px;font-weight:700}
+  .det-sub{font-size:11px;color:var(--text-dim)}
+  .lap-toolbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:9px 16px;display:flex;align-items:flex-end;flex-wrap:wrap;flex-shrink:0}
+  /* Stint-Dropdowns fuellen den Platz bis zur Legende (kein leeres Loch in der
+     Mitte) und zeigen dadurch die langen Stint-Namen statt abgeschnitten.
+     Abstand ueber margin statt flex-gap (Chromium-83-App ignoriert gap). */
+  .lap-toolbar .fld{flex:1 1 240px;max-width:620px}
+  .lap-toolbar>*+*{margin-left:12px}
+  .lap-toolbar .fld select{width:100%;min-width:0}
+  /* Legende (Farbskala/Topspeed/Kurve-Label) rechts in der Toolbar statt als
+     eigene Zeile ueber den Maps -> mehr Platz fuer die Maps. */
+  .tb-legend{margin-left:auto;align-self:center;flex:0 0 auto}
+  .fld{display:flex;flex-direction:column}.fld label{font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
+  .fld select{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:6px 9px;border-radius:6px;font-size:12px;min-width:230px}
+
+  #lap-result{flex:1;min-height:0;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column}
+  .lc-cols{display:flex;flex:1;min-height:0}
+  .lc-cols>.lc-col+.lc-col{margin-left:16px}   /* statt flex-gap (Chromium-83-App) */
+  .lc-concl{margin-top:12px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 14px;flex:none}
+  .cl-h{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--text-dim);margin-bottom:8px}
+  .cl-row{display:grid;grid-template-columns:150px 86px 12px 86px 1fr;align-items:baseline;gap:8px;padding:3px 0;font-size:12.5px}
+  .cl-lbl{color:var(--text-dim)}
+  .cl-v{font-weight:700;font-variant-numeric:tabular-nums}
+  .cl-vs{color:var(--text-dim);text-align:center}
+  .cl-note{text-align:right;font-weight:600;font-size:11.5px}
+  #lap-result .lc-card2,#lap-result .lc-concl{display:none}
+  #lap-result.details-open .lc-card2{display:block}
+  #lap-result.details-open .lc-concl{display:block}
+  .lc-toggle{margin-top:12px;background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:9px 14px;color:var(--text);font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;width:100%;text-align:left;flex:none}
+  .lc-toggle .chev{margin-right:9px}   /* statt flex-gap (Chromium-83-App) */
+  .lc-toggle:hover{border-color:var(--accent)}
+  .lc-toggle .chev{color:var(--text-dim);display:inline-block;transition:transform .15s}
+  #lap-result.details-open .lc-toggle .chev{transform:rotate(90deg)}
+  .lc-col{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+  .lc-map{position:relative;flex:1;min-height:230px}
+  .lc-hdr{display:flex;flex-direction:column;margin-bottom:6px}
+  .lc-hdr>*+*{margin-top:5px}   /* statt flex-gap (Chromium-83-App) */
+  .lc-nm{font-size:12px;font-weight:700;letter-spacing:.05em}
+  .lc-col select{background:var(--bg3);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 9px;font-size:13px;width:100%}
+  .lc-card{position:absolute;top:2px;left:2px;background:var(--bg2);border:1px solid var(--border);border-radius:9px;padding:8px 10px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+  .lc-card2{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-top:8px}
+  .ex-fuel{margin-bottom:9px}.ex-lbl{font-size:9px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--text-dim);margin-bottom:2px}
+  .ex-fuel-v{font-size:19px;font-weight:700;color:var(--text);line-height:1}.ex-unit{font-size:11px;font-weight:500;color:var(--text-dim)}
+  .ex-sub{font-size:10px;color:var(--text-dim);margin-top:2px}
+  .ex-tires{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .tire{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column}
+  .tire>*+*{margin-top:5px}   /* statt flex-gap (Chromium-83-App) */
+  .t-top{display:flex;align-items:baseline;justify-content:space-between}.t-c{font-size:10px;font-weight:700;color:var(--text-dim);letter-spacing:.5px}
+  .t-temp{font-size:16px;font-weight:700}
+  .wearbar{height:4px;border-radius:2px;background:#0d1117;overflow:hidden}.wearbar>i{display:block;height:100%;border-radius:2px}
+  .t-sub{font-size:9.5px;color:var(--text-dim)}.t-sub2{font-size:9.5px;color:var(--text-dim)}
+  .spark{height:16px;margin:1px 0}.spark svg{width:100%;height:16px;display:block}
+  .lap-hint{color:var(--text-dim);padding:24px;text-align:center}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <h1>iDash · Insights</h1><span class="sub">Runden-Analyse</span>
+  </header>
+
+  <div id="grid-view">
+    <div class="ins-lead">Aufgezeichnete Kombinationen — Card anklicken, um die Runden zu vergleichen.</div>
+    <div class="ins-grid" id="grid"></div>
+  </div>
+
+  <div id="detail-view" style="display:none">
+    <div class="det-head">
+      <button class="back" id="back">← Zurück</button>
+      <div><div class="det-title" id="d-title"></div><div class="det-sub" id="d-sub"></div></div>
+    </div>
+    <div class="lap-toolbar">
+      <div class="fld"><label>Stint A</label><select id="ibt-a"></select></div>
+      <div class="fld"><label>Stint B</label><select id="ibt-b"></select></div>
+      <div class="fld"><label>&nbsp;</label><button class="cmp-btn" id="cmp-run">Vergleichen ▸</button></div>
+      <div class="tb-legend" id="tb-legend"></div>
+    </div>
+    <div id="lap-result"></div>
+  </div>
+</div>
+
+<script>
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+  // Fake-Datengeneratoren entfernt — echte Daten via /api/ibt + /api/lap_compare.
+  function degradation(laps){const tk=['LF','RF','LR','RR'],out={};const bl=[...laps].sort((a,b)=>(a.lapnum||0)-(b.lapnum||0));
+    const f=bl[0],l=bl[bl.length-1],span=Math.max(1,(l.lapnum||1)-(f.lapnum||1));
+    tk.forEach(k=>{const w0=f.ex&&f.ex.tires[k]?f.ex.tires[k].wear:null,w1=l.ex&&l.ex.tires[k]?l.ex.tires[k].wear:null;
+      out[k]=(w0!=null&&w1!=null&&w0>w1)?(w0-w1)/span:null;});return out;}
+  function wearSeries(S){const tk=['LF','RF','LR','RR'],bl=[...S.laps].sort((a,b)=>(a.lapnum||0)-(b.lapnum||0)),out={};let mn=100;
+    tk.forEach(k=>{const arr=bl.map(l=>l.ex&&l.ex.tires[k]?l.ex.tires[k].wear:null);out[k]=arr;arr.forEach(v=>{if(v!=null&&v<mn)mn=v;});});
+    out._yMin=Math.max(0,Math.floor(mn-4));return out;}
+  function fuelMeta(S,selval,ex){if(selval==='avg'){const best=S.laps.slice(0,Math.min(5,S.laps.length));
+      const fv=best.map(l=>l.ex&&l.ex.fuel).filter(x=>x!=null);if(!fv.length)return{avgMode:true,avg:null,n:0};
+      return{avgMode:true,avg:fv.reduce((a,b)=>a+b,0)/fv.length,min:Math.min.apply(null,fv),max:Math.max.apply(null,fv),n:fv.length};}
+    return{avgMode:false,avg:ex&&ex.fuel!=null?ex.fuel:null,level:ex&&ex.level!=null?ex.level:null};}
+  function spark(vals,yMin,color){const v=vals.filter(x=>x!=null);if(v.length<2)return'';const W=90,H=16,yMax=100,rng=Math.max(1,yMax-yMin),n=vals.length;
+    const pts=vals.map((val,i)=>{const x=(i/(n-1))*W,y=H-((val-yMin)/rng)*H;return x.toFixed(1)+','+y.toFixed(1);}).join(' ');
+    const lx=W,ly=H-((vals[n-1]-yMin)/rng)*H;
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${lx}" cy="${ly.toFixed(1)}" r="2.2" fill="${color}"/></svg>`;}
+
+  let _detailsOpen=false;
+  function renderLapCompare(cfg,host){host.innerHTML='';host.classList.remove('details-open');const setups=cfg.setups,smin=cfg.smin,smax=cfg.smax,NS="http://www.w3.org/2000/svg";
+    let geo=cfg.geo.map(g=>[g[0],g[1]]);{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const g of geo){if(g[0]<x0)x0=g[0];if(g[0]>x1)x1=g[0];if(g[1]<y0)y0=g[1];if(g[1]>y1)y1=g[1];}if((y1-y0)>(x1-x0))geo=geo.map(g=>[g[1],-g[0]]);}
+    const N=geo.length;const head=document.createElement('div');head.style.cssText='margin-bottom:10px';
+    head.innerHTML=`<div style="font-size:12px;color:var(--text-dim);display:flex;align-items:center;flex-wrap:wrap"><span>langsam</span><span style="width:100px;height:8px;border-radius:4px;display:inline-block;background:linear-gradient(90deg,#e34948,#eda100,#1baf7a);margin:0 8px"></span><span>schnell</span><span style="margin-left:6px">${smin}–${smax} km/h</span><span style="margin-left:10px;display:flex;align-items:center"><span style="width:10px;height:10px;border-radius:50%;background:#22d3ee;display:inline-block;margin-right:5px"></span>Topspeed</span><span style="margin-left:10px">Kurve-Label: <b style="color:var(--text)">Entry › Apex › Exit</b></span></div>`;
+    // Legende in den Toolbar-Slot rechts (fuellt den leeren Platz); Fallback:
+    // wie bisher als Zeile ueber den Maps, falls der Slot fehlt.
+    const _lg=document.getElementById('tb-legend');
+    if(_lg){_lg.innerHTML='';_lg.appendChild(head);}else{host.appendChild(head);}
+    const cols=document.createElement('div');cols.className='lc-cols';host.appendChild(cols);
+    let mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9,cX=0,cY=0;for(const g of geo){const px=g[0],py=-g[1];if(px<mnx)mnx=px;if(px>mxx)mxx=px;if(py<mny)mny=py;if(py>mxy)mxy=py;cX+=px;cY+=py;}
+    cX/=N;cY/=N;const rawW=mxx-mnx;const FS=Math.round(rawW*0.047),R=Math.round(FS*0.32),SW=Math.round(FS*0.34),OFF=Math.round(FS*0.72),OUT=Math.max(2,Math.round(FS*0.07));
+    // LFS = Label-Schriftgroesse, ENTKOPPELT von der Strecken-Geometrie (FS bleibt
+    // fuer Strichstaerke/Kurvenpunkte). Labels waren "viel zu gross" -> ~40% kleiner.
+    const LFS=Math.max(6,Math.round(FS*0.58));
+    const pad=Math.round(FS*3.6),vb=`${(mnx-pad).toFixed(0)} ${(mny-pad).toFixed(0)} ${(rawW+2*pad).toFixed(0)} ${(mxy-mny+2*pad).toFixed(0)}`;
+    const el=(t,at)=>{const e=document.createElementNS(NS,t);for(const k in at)e.setAttribute(k,at[k]);return e;};
+    function col(k){let t=Math.max(0,Math.min(1,(k-smin)/(smax-smin)));let a,b,f;const Rr=[227,73,72],A=[237,161,0],G=[27,175,122];if(t<0.5){f=t/0.5;a=Rr;b=A;}else{f=(t-0.5)/0.5;a=A;b=G;}return`rgb(${Math.round(a[0]+(b[0]-a[0])*f)},${Math.round(a[1]+(b[1]-a[1])*f)},${Math.round(a[2]+(b[2]-a[2])*f)})`;}
+    function tempCol(t){if(t==null)return'#8b949e';if(t<78)return'#4f9fe0';if(t<92)return'#3fb950';if(t<104)return'#d29922';return'#e34948';}
+    function remainCol(r){if(r==null)return'#8b949e';if(r>70)return'#3fb950';if(r>45)return'#d29922';return'#e34948';}
+    function degCol(d){if(d==null)return'#8b949e';if(d<2.2)return'#3fb950';if(d<3.2)return'#d29922';return'#e34948';}
+    function detectCorners(p){const W=6,sm=p.map((_,i)=>{let s=0,c=0;for(let j=Math.max(0,i-W);j<Math.min(N,i+W+1);j++){s+=p[j];c++;}return s/c;});const cor=[];let last=-999;for(let i=0;i<N;i++){let lo=Math.max(0,i-14),hi=Math.min(N,i+14),mn=Math.min.apply(null,sm.slice(lo,hi));if(sm[i]===mn&&i-last>7&&sm[i]<235){cor.push(i);last=i;}}return cor;}
+    const ALL=[];for(const k in setups)for(const l of setups[k].laps)ALL.push(l);const REF=geo.map((_,i)=>{let s=0;for(const l of ALL)s+=l.sp[i];return s/ALL.length;});const CORNERS=detectCorners(REF);
+    function exCard(ex,deg,fm,series){if(!ex)return'';const tk=['LF','RF','LR','RR'];let cells='';
+      for(const k of tk){const t=(ex.tires&&ex.tires[k])||{};const temp=t.temp!=null?Math.round(t.temp):null,rest=t.wear!=null?Math.round(t.wear):null,pr=t.press!=null?Math.round(t.press):null;
+        const dr=deg&&deg[k]!=null?deg[k]:null,avg=!!(fm&&fm.avgMode);
+        const viz=avg?`<div class="spark">${series&&series[k]?spark(series[k],series._yMin,remainCol(rest)):''}</div>`:`<div class="wearbar"><i style="width:${rest!=null?Math.max(3,Math.min(100,rest)):0}%;background:${remainCol(rest)}"></i></div>`;
+        const line1=avg?`<span style="color:${degCol(dr)}">${dr!=null?'▼ '+dr.toFixed(1)+' %/Rd':'–'}</span>`:`Rest ${rest!=null?rest+'%':'–'}`;
+        cells+=`<div class="tire"><div class="t-top"><span class="t-c">${k}</span><span class="t-temp" style="color:${tempCol(temp)}">${temp!=null?temp+'°':'–'}</span></div>`+viz+`<div class="t-sub">${line1}</div><div class="t-sub2">${pr!=null?pr+' kPa':'– kPa'}</div></div>`;}
+      let fh;if(fm&&fm.avgMode){const a=fm.avg!=null?fm.avg.toFixed(2):'–';fh=`<div class="ex-lbl">Ø Verbrauch · ${fm.n||0} Runden</div><div class="ex-fuel-v">${a}<span class="ex-unit"> L/Runde</span></div>${fm.n?`<div class="ex-sub">Spanne ${fm.min.toFixed(2)}–${fm.max.toFixed(2)} L</div>`:''}`;}
+      else{const a=fm&&fm.avg!=null?fm.avg.toFixed(2):'–',lvl=fm&&fm.level!=null?fm.level.toFixed(1):null;fh=`<div class="ex-lbl">Sprit</div><div class="ex-fuel-v">${a}<span class="ex-unit"> L/Runde</span></div>${lvl!=null?`<div class="ex-sub">Tank ${lvl} L</div>`:''}`;}
+      return `<div class="ex-fuel">${fh}</div><div class="ex-tires">${cells}</div>`;}
+    function profile(key,sel){const laps=setups[key].laps;if(sel==='avg'){const n=Math.min(5,laps.length),best=laps.slice(0,n),out=[];for(let i=0;i<N;i++){let s=0;for(const l of best)s+=l.sp[i];out.push(s/n);}return{sp:out,label:'Ø beste '+n,sub:n+' Runden gemittelt',ex:avgEx(best)};}const l=laps[sel];return{sp:l.sp,label:l.label,sub:'Einzelrunde',ex:l.ex};}
+    function avgEx(ls){const tk=['LF','RF','LR','RR'],F=[],L=[],T={},P={},W={};tk.forEach(k=>{T[k]=[];P[k]=[];W[k]=[];});for(const l of ls){const e=l.ex;if(!e)continue;if(e.fuel!=null)F.push(e.fuel);if(e.level!=null)L.push(e.level);tk.forEach(k=>{const t=e.tires&&e.tires[k];if(t){if(t.temp!=null)T[k].push(t.temp);if(t.press!=null)P[k].push(t.press);if(t.wear!=null)W[k].push(t.wear);}});}const av=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,ti={};tk.forEach(k=>ti[k]={temp:av(T[k]),press:av(P[k]),wear:av(W[k])});return{fuel:av(F),level:av(L),tires:ti};}
+    function chip3(x,y,e,m,xx){const g=el('g',{});const txt=e+' › '+m+' › '+xx;const w=txt.length*LFS*0.52+LFS*1.1,h=LFS*1.55;g.appendChild(el('rect',{x:x-w/2,y:y-h/2,width:w,height:h,rx:LFS*0.4,fill:'#161b22',stroke:'#30363d','stroke-width':OUT}));const t=el('text',{x:x,y:y+LFS*0.36,'text-anchor':'middle','font-size':LFS});const add=(s,fl,fw)=>{const ts=document.createElementNS(NS,'tspan');ts.setAttribute('fill',fl);ts.setAttribute('font-weight',fw);ts.textContent=s;t.appendChild(ts);};add(e,'#8b949e',600);add(' › ','#5b636d',600);add(String(m),'#e6edf3',800);add(' › ','#5b636d',600);add(String(xx),'#8b949e',600);g.appendChild(t);return g;}
+    function drawMap(svg,sp){svg.innerHTML='';for(let i=1;i<N;i++)svg.appendChild(el('line',{x1:geo[i-1][0].toFixed(1),y1:(-geo[i-1][1]).toFixed(1),x2:geo[i][0].toFixed(1),y2:(-geo[i][1]).toFixed(1),stroke:col((sp[i-1]+sp[i])/2),'stroke-width':SW,'stroke-linecap':'round'}));
+      CORNERS.forEach(bi=>{let lo=Math.max(0,bi-8),hi=Math.min(N,bi+9),mn=1e9,mi=bi;for(let j=lo;j<hi;j++)if(sp[j]<mn){mn=sp[j];mi=j;}
+        const back=Math.max(0,mi-32),fwd=Math.min(N-1,mi+32);let lp=mi,rp=mi;for(let j=back;j<=mi;j++)if(sp[j]>sp[lp])lp=j;for(let j=mi;j<=fwd;j++)if(sp[j]>sp[rp])rp=j;
+        const eIdx=Math.round(mi-(mi-lp)*0.55),xIdx=Math.round(mi+(rp-mi)*0.55);const entry=Math.round(sp[eIdx]),mid=Math.round(mn),exitS=Math.round(sp[xIdx]);
+        const px=geo[mi][0],py=-geo[mi][1];svg.appendChild(el('circle',{cx:px,cy:py,r:R,fill:'#0d1117',stroke:'#e6edf3','stroke-width':OUT}));const dx=px-cX,dy=py-cY,dl=Math.hypot(dx,dy)||1;svg.appendChild(chip3(px+dx/dl*OFF,py+dy/dl*OFF,entry,mid,exitS));});
+      // Topspeed PRO GERADE: zwischen je zwei benachbarten Kurven den schnellsten
+      // Punkt suchen und markieren — nur echte Geraden (Max >= STRAIGHT_MIN km/h).
+      const STRAIGHT_MIN=165;
+      const drawTop=(idx)=>{const tx=geo[idx][0],ty=-geo[idx][1],dx=tx-cX,dy=ty-cY,dl=Math.hypot(dx,dy)||1;
+        svg.appendChild(el('circle',{cx:tx,cy:ty,r:R*1.4,fill:'#22d3ee',stroke:'#0d1117','stroke-width':OUT}));
+        const g=el('g',{}),lbl=Math.round(sp[idx])+'↑',tw=lbl.length*LFS*0.62+LFS*0.9;
+        g.appendChild(el('rect',{x:tx+dx/dl*OFF-tw/2,y:ty+dy/dl*OFF-LFS*0.77,width:tw,height:LFS*1.55,rx:LFS*0.4,fill:'#22d3ee','stroke-width':OUT}));
+        const tt=el('text',{x:tx+dx/dl*OFF,y:ty+dy/dl*OFF+LFS*0.36,'text-anchor':'middle','font-size':LFS,'font-weight':700,fill:'#06232b'});tt.textContent=lbl;g.appendChild(tt);svg.appendChild(g);};
+      if(CORNERS.length>=2){for(let c=0;c<CORNERS.length;c++){const a=CORNERS[c],b=CORNERS[(c+1)%CORNERS.length];let hi=b<=a?b+N:b,mi=a,mx=-1;
+        for(let j=a;j<=hi;j++){const idx=j%N;if(sp[idx]>mx){mx=sp[idx];mi=idx;}}if(mx>=STRAIGHT_MIN)drawTop(mi);}}
+      else{let ti=0;for(let i=0;i<N;i++)if(sp[i]>sp[ti])ti=i;drawTop(ti);}}
+    for(const key in setups){const S=setups[key],acc=S.accent;const colDiv=document.createElement('div');colDiv.className='lc-col';
+      const hdr=document.createElement('div');hdr.className='lc-hdr';const nm=document.createElement('span');nm.className='lc-nm';nm.textContent=key.toUpperCase();nm.style.color=acc;
+      const sel=document.createElement('select');const oA=document.createElement('option');oA.value='avg';oA.textContent='Ø beste '+Math.min(5,S.laps.length);sel.appendChild(oA);
+      S.laps.forEach((l,i)=>{const o=document.createElement('option');o.value=i;o.textContent='Runde '+(i+1)+' · '+l.label;sel.appendChild(o);});hdr.appendChild(nm);hdr.appendChild(sel);colDiv.appendChild(hdr);
+      const wrap=document.createElement('div');wrap.className='lc-map';const svg=el('svg',{viewBox:vb,preserveAspectRatio:'xMidYMid meet',style:'position:absolute;top:0;left:0;width:100%;height:100%;overflow:visible;display:block'});wrap.appendChild(svg);
+      const card=document.createElement('div');card.className='lc-card';wrap.appendChild(card);colDiv.appendChild(wrap);const card2=document.createElement('div');card2.className='lc-card2';colDiv.appendChild(card2);cols.appendChild(colDiv);
+      (function(sel,svg,card,card2,S,acc,key){const DEG=degradation(S.laps),SERIES=wearSeries(S);function render(){const p=profile(key,sel.value);drawMap(svg,p.sp);let top=0;for(const v of p.sp)if(v>top)top=v;const tt=S.track_temp!=null?S.track_temp.toFixed(1)+'°C':'–';
+        card.innerHTML=`<div style="font-size:11px;font-weight:700;color:${acc};margin-bottom:3px">${esc(key.toUpperCase())}</div><div style="font-size:19px;font-weight:600;line-height:1">${esc(p.label)}</div><div style="font-size:10px;color:var(--text-dim);margin-bottom:5px">${esc(p.sub)}</div><div style="display:grid;grid-template-columns:auto auto;gap:1px 8px;font-size:11px;color:var(--text-dim)"><span>Top</span><span style="text-align:right;color:var(--text)">${Math.round(top)} km/h</span><span>TrackT</span><span style="text-align:right;color:var(--text)">${tt}</span></div>`;card2.innerHTML=exCard(p.ex,DEG,fuelMeta(S,sel.value,p.ex),SERIES);}
+      sel.addEventListener('change',render);render();})(sel,svg,card,card2,S,acc,key);}
+    const tg=document.createElement('button');tg.className='lc-toggle';
+    const setLbl=()=>{tg.innerHTML='<span class="chev">▸</span> Reifen-Details & Fazit '+(host.classList.contains('details-open')?'ausblenden':'anzeigen');};
+    if(_detailsOpen)host.classList.add('details-open');
+    setLbl();
+    tg.onclick=()=>{_detailsOpen=!_detailsOpen;host.classList.toggle('details-open',_detailsOpen);setLbl();};
+    host.appendChild(tg);
+    const KS=Object.keys(setups);
+    if(KS.length===2){
+      const pt=s=>{const m=/(\d+):(\d+\.?\d*)/.exec(s||'');return m?parseInt(m[1])*60+parseFloat(m[2]):null;};
+      const ft=x=>{const m=Math.floor(x/60);return m+':'+(x-m*60).toFixed(1).padStart(4,'0');};
+      const stat=k=>{const S=setups[k],laps=S.laps,n=Math.min(5,laps.length),best=laps.slice(0,n);
+        const bt=laps.map(l=>pt(l.label)).filter(x=>x!=null).sort((a,b)=>a-b)[0];
+        const fv=best.map(l=>l.ex&&l.ex.fuel).filter(x=>x!=null),fuel=fv.length?fv.reduce((a,b)=>a+b,0)/fv.length:null;
+        const dg=degradation(laps),dv=['LF','RF','LR','RR'].map(t=>dg[t]).filter(x=>x!=null),deg=dv.length?dv.reduce((a,b)=>a+b,0)/dv.length:null;
+        const ex=avgEx(best),tv=['LF','RF','LR','RR'].map(t=>ex.tires[t]&&ex.tires[t].temp).filter(x=>x!=null),temp=tv.length?tv.reduce((a,b)=>a+b,0)/tv.length:null;
+        return{bt,fuel,deg,temp,acc:S.accent,name:k};};
+      const A=stat(KS[0]),B=stat(KS[1]);
+      const row=(lbl,av,bv,fmtV,dsuf)=>{let note='';
+        if(av!=null&&bv!=null&&Math.abs(av-bv)>1e-6){const w=av<bv?A:B,d=Math.abs(av-bv);
+          note=`<span class="cl-note" style="color:${w.acc}">${esc(w.name)} · ${dsuf(d)}</span>`;}
+        return `<div class="cl-row"><span class="cl-lbl">${lbl}</span><span class="cl-v" style="color:${A.acc}">${av!=null?fmtV(av):'–'}</span><span class="cl-vs">·</span><span class="cl-v" style="color:${B.acc}">${bv!=null?fmtV(bv):'–'}</span>${note}</div>`;};
+      const cel=document.createElement('div');cel.className='lc-concl';
+      cel.innerHTML=`<div class="cl-h">Fazit — <span style="color:${A.acc}">${esc(A.name)}</span> vs <span style="color:${B.acc}">${esc(B.name)}</span></div>`+
+        row('Pace · beste Runde',A.bt,B.bt,ft,d=>d.toFixed(1)+' s schneller')+
+        row('Ø Verbrauch',A.fuel,B.fuel,x=>x.toFixed(2)+' L/Rd',d=>d.toFixed(2)+' L sparsamer')+
+        row('Ø Reifen-Abbau',A.deg,B.deg,x=>x.toFixed(1)+' %/Rd',d=>d.toFixed(1)+' %/Rd schonender')+
+        row('Ø Reifentemp',A.temp,B.temp,x=>Math.round(x)+'°',d=>Math.round(d)+'° kühler');
+      host.appendChild(cel);
+    }
+  }
+
+  function trackSvg(geo,w,h){let mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;for(const g of geo){if(g[0]<mnx)mnx=g[0];if(g[0]>mxx)mxx=g[0];if(g[1]<mny)mny=g[1];if(g[1]>mxy)mxy=g[1];}
+    const bw=(mxx-mnx)||1,bh=(mxy-mny)||1,pad=4,sc=Math.min((w-2*pad)/bw,(h-2*pad)/bh),ox=(w-bw*sc)/2,oy=(h-bh*sc)/2;
+    const P=[...geo,geo[0]].map(g=>(ox+(g[0]-mnx)*sc).toFixed(1)+','+(h-(oy+(g[1]-mny)*sc)).toFixed(1));
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline points="${P.join(' ')}" fill="none" stroke="#8a929d" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>`;}
+
+  const COUNTRY={"Spa-Francorchamps":"be","Monza":"it","Nürburgring GP":"de","Zandvoort":"nl"};
+  const FLAG={
+    be:'linear-gradient(90deg,#000 0 33.33%,#FAE042 33.33% 66.66%,#ED2939 66.66%)',
+    it:'linear-gradient(90deg,#009246 0 33.33%,#fff 33.33% 66.66%,#CE2B37 66.66%)',
+    de:'linear-gradient(180deg,#000 0 33.33%,#DD0000 33.33% 66.66%,#FFCE00 66.66%)',
+    nl:'linear-gradient(180deg,#AE1C28 0 33.33%,#fff 33.33% 66.66%,#21468B 66.66%)',
+  };
+  function flagBg(track){return FLAG[COUNTRY[track]]||'';}
+
+  async function api(p){const r=await fetch(p);return r.json();}
+  function relDate(mt){const d=new Date((mt||0)*1000),now=new Date(),day=86400000;
+    const dd=new Date(d.getFullYear(),d.getMonth(),d.getDate()),nn=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    const diff=Math.round((nn-dd)/day),hm=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+    if(diff<=0)return 'heute '+hm;if(diff===1)return 'gestern';if(diff<7)return 'vor '+diff+' Tagen';return d.toLocaleDateString('de-DE');}
+
+  const grid=document.getElementById('grid');
+  async function loadGrid(){
+    grid.innerHTML='<div class="ins-lead">Lade Aufzeichnungen …</div>';
+    let items=[];try{items=await api('/api/ibt');}catch(e){}
+    // Gruppierung pro KLASSE + Strecke (statt exaktem Auto), damit man GT3 gegen
+    // GT3 ueber Sessions/Autos hinweg vergleichen kann. Fallback: Auto-Name, falls
+    // eine (alte) Aufnahme keine Klasse hat.
+    const groups={};for(const it of (items||[])){if(!it||!it.track)continue;const cls=it.car_class||it.car||'?';const k=cls+'|'+it.track;const g=(groups[k]=groups[k]||{car_class:cls,track:it.track,files:[],cars:new Set()});g.files.push(it);if(it.car)g.cars.add(it.car);}
+    const list=Object.values(groups);grid.innerHTML='';
+    if(!list.length){grid.innerHTML='<div class="ins-lead">Noch keine .ibt-Aufzeichnungen gefunden. Fahre eine Session — danach erscheinen hier deine Klasse/Strecke-Kombinationen.</div>';return;}
+    list.sort((a,b)=>Math.max(...b.files.map(f=>f.mtime||0))-Math.max(...a.files.map(f=>f.mtime||0)));
+    for(const g of list){const b=document.createElement('button');b.className='ins-card';const fb=flagBg(g.track),last=Math.max(...g.files.map(f=>f.mtime||0));
+      b.innerHTML=(fb?`<div class="ins-flag" style="background:${fb}"></div>`:'')+
+        `<div class="ins-car">${esc(g.car_class)}</div><div class="ins-track">${esc(g.track)}</div>`+
+        `<div class="ins-meta"><span class="ins-badge">${g.files.length} Stint${g.files.length>1?'s':''}</span>${g.cars.size>1?`<span class="ins-badge">${g.cars.size} Autos</span>`:''}<span>zuletzt ${esc(relDate(last))}</span><span class="ins-go">Öffnen →</span></div>`+
+        `<span class="ins-x" title="Aufräumen – .ibt löschen">×</span>`;
+      b.addEventListener('click',()=>openCombo(g));
+      const x=b.querySelector('.ins-x');if(x)x.addEventListener('click',e=>{e.stopPropagation();delGroup(g);});
+      grid.appendChild(b);}}
+  async function delGroup(g){
+    const n=g.files.length,mb=g.files.reduce((s,f)=>s+(f.size_mb||0),0);
+    if(!confirm('„'+g.car_class+' · '+g.track+'" aufräumen?\n\n'+n+' .ibt-Datei'+(n>1?'en':'')+' (~'+mb.toFixed(1)+' MB) werden endgültig von der Platte gelöscht.'))return;
+    try{const r=await fetch('/api/ibt_delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({files:g.files.map(f=>f.file)})}).then(x=>x.json());
+      if(r&&r.failed&&r.failed.length)alert(r.failed.length+' Datei(en) konnten nicht gelöscht werden (evtl. gerade in Nutzung).');}
+    catch(e){alert('Löschen fehlgeschlagen.');}
+    loadGrid();}
+
+  let CURG=null;
+  function openCombo(g){CURG=g;
+    document.getElementById('grid-view').style.display='none';
+    document.getElementById('detail-view').style.display='flex';
+    document.getElementById('d-title').textContent=g.car_class;
+    document.getElementById('d-sub').textContent=g.track+' · '+g.files.length+' Stint'+(g.files.length>1?'s':'')+(g.cars.size>1?' · '+g.cars.size+' Autos':'');
+    const selA=document.getElementById('ibt-a'),selB=document.getElementById('ibt-b');
+    selA.innerHTML='';selB.innerHTML='';
+    // Auto-Name im Stint-Label mitzeigen, wenn die Gruppe mehrere Autos hat
+    // (bei einer Klasse mit verschiedenen Fahrzeugen sonst nicht unterscheidbar).
+    const multiCar=g.cars.size>1;
+    g.files.forEach(f=>{const carPart=(multiCar&&f.car)?esc(f.car)+' · ':'';const lbl=carPart+(f.setup||f.file)+' · '+relDate(f.mtime||0);[selA,selB].forEach(sl=>{const o=document.createElement('option');o.value=f.file;o.textContent=lbl;sl.appendChild(o);});});
+    selA.selectedIndex=0;selB.selectedIndex=g.files.length>1?1:0;
+    // Kein Auto-Rendern: erst wenn der Nutzer auf "Vergleichen" klickt (das .ibt-Parsen dauert).
+    selA.onchange=selB.onchange=markStale;
+    document.getElementById('lap-result').innerHTML='<div class="lap-hint">Zwei Stints wählen und auf <b>Vergleichen ▸</b> klicken.</div>';}
+  function markStale(){const host=document.getElementById('lap-result');
+    if(host.querySelector('.lc-cols'))host.innerHTML='<div class="lap-hint">Auswahl geändert — auf <b>Vergleichen ▸</b> klicken zum Aktualisieren.</div>';}
+  async function drawCompare(){const a=document.getElementById('ibt-a').value,b=document.getElementById('ibt-b').value,host=document.getElementById('lap-result'),btn=document.getElementById('cmp-run');
+    if(!a||!b){host.innerHTML='<div class="lap-hint">Zwei Stints wählen.</div>';return;}
+    if(a===b){host.innerHTML='<div class="lap-hint">Bitte zwei verschiedene Stints wählen.</div>';return;}
+    host.innerHTML='<div class="lap-hint">Analysiere .ibt … (kann ein paar Sekunden dauern)</div>';
+    if(btn){btn.disabled=true;btn.textContent='Analysiere …';}
+    try{const cfg=await api('/api/lap_compare?files='+encodeURIComponent(a)+','+encodeURIComponent(b));
+      if(cfg&&cfg.error){host.innerHTML='<div class="lap-hint">'+esc(cfg.error)+'</div>';return;}
+      const AC=['#e0623f','#4f97d6','#37d08a','#f0b429'],ks=Object.keys((cfg&&cfg.setups)||{});ks.forEach((k,i)=>{cfg.setups[k].accent=AC[i%AC.length];});
+      renderLapCompare(cfg,host);}
+    catch(e){host.innerHTML='<div class="lap-hint">Analyse fehlgeschlagen.</div>';}
+    finally{if(btn){btn.disabled=false;btn.textContent='Vergleichen ▸';}}}
+  document.getElementById('cmp-run').addEventListener('click',drawCompare);
+  document.getElementById('back').addEventListener('click',()=>{document.getElementById('detail-view').style.display='none';document.getElementById('grid-view').style.display='block';});
+  loadGrid();
+</script>
+</body>
+</html>

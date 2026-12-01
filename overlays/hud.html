@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8" />
+    <title>iRacing HUD</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: transparent;
+            overflow: hidden;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            color: #fff;
+            visibility: hidden;
+        }
+
+        .hud-wrapper {
+            display: inline-block;
+            position: relative;
+            transform-origin: top left;
+        }
+
+        .hud-resizer {
+            position: absolute;
+            top: auto;
+            right: -5px;
+            bottom: -5px;
+            width: 16px;
+            height: 16px;
+            cursor: nwse-resize;
+            border-radius: 4px;
+            background: linear-gradient(135deg, transparent 40%,
+              rgba(255,255,255,.85) 40%, rgba(255,255,255,.85) 55%, transparent 55%,
+              transparent 68%, rgba(255,255,255,.85) 68%, rgba(255,255,255,.85) 83%, transparent 83%);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.15s ease;
+        }
+
+        .hud-wrapper.edit-mode .hud-resizer {
+            opacity: 0.9;
+            pointer-events: auto;
+        }
+
+        .hud-container {
+            display: inline-flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 10px 14px;
+            border-radius: 14px;
+            background: rgba(0, 0, 0, var(--card-bg-alpha, 0.80));
+            box-shadow: none;
+            transition: box-shadow 0.15s ease, outline 0.15s ease;
+        }
+
+        /* Zusätzliche Markierung im Bearbeitungsmodus */
+        .hud-container.edit-mode {
+            outline: 2px solid rgba(255, 0, 0, 0.9);
+            box-shadow:
+                0 0 0 2px rgba(255, 0, 0, 0.7),
+                0 10px 24px rgba(0, 0, 0, 0.8);
+        }
+
+        .status {
+            display: none; /* Status-Badge (IRACING VERBUNDEN) ausgeblendet */
+            font-size: calc(11px * var(--font-scale, 1));
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            align-self: flex-start;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .status.connected {
+            background: rgba(46, 204, 113, 0.18);
+            color: #2ecc71;
+        }
+
+        .status.disconnected {
+            background: rgba(231, 76, 60, 0.18);
+            color: #e74c3c;
+        }
+
+        .row {
+            display: flex;
+            gap: 18px;
+            font-size: calc(11px * var(--font-scale, 1));
+        }
+
+        .cell {
+            min-width: 70px;
+        }
+
+        .label {
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            font-size: calc(10px * var(--font-scale, 1));
+            margin-bottom: 2px;
+        }
+
+        .value {
+            font-size: calc(16px * var(--font-scale, 1));
+            font-variant-numeric: tabular-nums;
+            font-weight: 600;
+        }
+
+        .value.mono {
+            font-family: "Consolas", "SF Mono", Menlo, monospace;
+        }
+
+        /* Pedal-Balken */
+        .row.bars {
+            margin-top: 4px;
+            gap: 14px;
+            align-items: flex-end; /* Throttle/Brake-Bar & Steering-Kreis unten ausrichten */
+        }
+
+        .cell.inputs {
+            min-width: auto;
+        }
+
+        .cell.steering {
+            min-width: 110px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 0;
+        }
+
+        .cell.steering .label {
+            align-self: center;
+        }
+
+        /* Input-Verlaufsgraph (scrollende Gas/Brems-Kurve, iRacing-Look) */
+        .input-row {
+            display: flex;
+            align-items: flex-end;
+            gap: calc(10px * var(--font-scale, 1));
+        }
+
+        #input-trace {
+            width: calc(150px * var(--font-scale, 1));
+            height: calc(52px * var(--font-scale, 1));
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+            display: block;
+        }
+
+        /* Vertikale Pedal-Balken (iRacing-Input-Look) */
+        .vbars {
+            display: flex;
+            gap: calc(8px * var(--font-scale, 1));
+            align-items: flex-end;
+        }
+
+        .vbar-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .vbar-track {
+            position: relative;
+            width: calc(16px * var(--font-scale, 1));
+            height: calc(52px * var(--font-scale, 1));
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.08);
+            overflow: hidden;
+        }
+
+        .vbar-fill {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;               /* wächst von UNTEN nach oben */
+            height: 0%;
+            transition: height 0.05s linear;
+        }
+
+        .vbar-fill.throttle {
+            background: linear-gradient(0deg, #16a34a, #5eea7e);
+        }
+
+        .vbar-fill.brake {
+            background: linear-gradient(0deg, #dc2626, #f87171);
+        }
+
+        .vbar-pct {
+            font-family: "Consolas", "SF Mono", Menlo, monospace;
+            font-size: calc(10px * var(--font-scale, 1));
+            color: #9ca3af;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Steering Wheel */
+        .steer-wheel-wrap {
+            width: 62px;
+            height: 62px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .steer-wheel-svg {
+            width: 62px;
+            height: auto;
+            transition: transform 0.04s linear;
+        }
+
+        /* ── Corp-Redesign: Rev-Bar + klare Hierarchie (überschreibt oben) ── */
+        :root{
+            --text:#e6edf3; --dim:#8b949e; --dim2:#6b7280;
+            --green:#4ade80; --red:#f87171; --amber:#f0b429;
+        }
+        body{ font-family:"Inter Tight","Segoe UI",system-ui,-apple-system,sans-serif; color:var(--text); }
+        .hud-container{
+            width: calc(360px * var(--font-scale, 1));
+            gap: calc(11px * var(--font-scale, 1));
+            padding: calc(13px * var(--font-scale, 1)) calc(16px * var(--font-scale, 1));
+            border-radius: 16px;
+        }
+        /* Rev-Bar */
+        .rev{ display:flex; gap: calc(2px * var(--font-scale,1)); height: calc(15px * var(--font-scale,1)); }
+        .rev .seg{ flex:1; border-radius:2px; background:rgba(255,255,255,.07); transition:background .04s linear; }
+        .rev .seg.on.g{ background:var(--green); }
+        .rev .seg.on.y{ background:var(--amber); }
+        .rev .seg.on.r{ background:var(--red); }
+        .rev.blink .seg{ background:var(--red) !important; }
+        @keyframes revblink{ 50%{ opacity:.2; } }
+        .rev.blink{ animation:revblink .1s steps(1) infinite; }
+        /* Hero-Zeile */
+        .hero{ display:flex; align-items:center; gap: calc(14px * var(--font-scale,1)); }
+        .k{ font-size: calc(9.5px * var(--font-scale,1)); font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--dim2); }
+        .spd{ display:flex; flex-direction:column; }
+        .spd .v{ font-size: calc(34px * var(--font-scale,1)); font-weight:800; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-.02em; margin-top:1px; }
+        .spd .u{ font-size: calc(10.5px * var(--font-scale,1)); color:var(--dim); font-weight:600; }
+        .gear{ flex:1; text-align:center; }
+        .gear .g{ font-size: calc(66px * var(--font-scale,1)); font-weight:800; line-height:.85; letter-spacing:-.03em; }
+        .side{ display:flex; flex-direction:column; gap: calc(9px * var(--font-scale,1)); align-items:flex-end; min-width: calc(78px * var(--font-scale,1)); }
+        .side .stat{ text-align:right; }
+        .side .sv{ font-size: calc(15px * var(--font-scale,1)); font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.01em; margin-top:1px; }
+        /* Inputs-Zeile: Balken (Kupplung/Bremse/Gas) | Verlaufsgraph (fuellt Mitte) | Lenkrad */
+        .inputs{ display:flex; align-items:flex-end; gap: calc(12px * var(--font-scale,1)); }
+        .inputs #input-trace{ flex:1; min-width:0; height: calc(56px * var(--font-scale,1)); border-radius:6px; }
+        .inputs .vbar-track{ height: calc(56px * var(--font-scale,1)); width: calc(15px * var(--font-scale,1)); }
+        .inputs .vbar-lbl{ font-size: calc(8.5px * var(--font-scale,1)); font-weight:700; letter-spacing:.05em; color:var(--dim2); }
+        .inputs .vbar-pct{ color:var(--dim); font-weight:700; }
+        .vbar-fill.clutch{ background: linear-gradient(0deg, #2563eb, #60a5fa); }
+        .inputs .steer{ display:flex; flex-direction:column; align-items:center; gap:4px; }
+        .inputs .steer .steer-wheel-wrap{ width: calc(64px * var(--font-scale,1)); height: calc(64px * var(--font-scale,1)); }
+        .inputs .steer .steer-wheel-svg{ width: calc(64px * var(--font-scale,1)); }
+
+        /* ── Layout v2: Inputs-Panel NEBEN der Karte · Speed unter Gang · Lenkrad links ── */
+        .hud-outer{ display:flex; align-items:stretch; gap: calc(8px * var(--font-scale,1)); }
+        .inputs-panel{
+            display:flex; align-items:center; gap: calc(12px * var(--font-scale,1));
+            padding: calc(12px * var(--font-scale,1)) calc(13px * var(--font-scale,1));
+            border-radius:16px; background:rgba(0,0,0,var(--card-bg-alpha,.82));
+        }
+        .inputs-panel #input-trace{ width: calc(120px * var(--font-scale,1)); height: calc(104px * var(--font-scale,1)); background:rgba(255,255,255,.05); border-radius:6px; display:block; }
+        .inputs-panel .vbars{ display:flex; gap: calc(12px * var(--font-scale,1)); align-items:flex-end; }
+        .inputs-panel .vbar-col{ display:flex; flex-direction:column; align-items:center; gap: calc(5px * var(--font-scale,1)); }
+        .inputs-panel .vbar-lbl{ font-size: calc(9px * var(--font-scale,1)); font-weight:800; letter-spacing:.1em; color:var(--dim2); }
+        .inputs-panel .vbar-track{ width: calc(18px * var(--font-scale,1)); height: calc(96px * var(--font-scale,1)); border-radius:5px; background:rgba(255,255,255,.08); overflow:hidden; position:relative; }
+        .inputs-panel .vbar-pct{ font-size: calc(11px * var(--font-scale,1)); font-weight:800; color:var(--dim); font-variant-numeric:tabular-nums; }
+        /* Haupt-Karte: Lenkrad | Gang(gross)+Speed | RPM/Bias */
+        .hud-container{ width:auto; min-width: calc(290px * var(--font-scale,1)); }
+        .hero .steer{ display:flex; flex-direction:column; align-items:center; gap: calc(4px * var(--font-scale,1)); min-width: calc(74px * var(--font-scale,1)); }
+        .gearblock{ flex:1; text-align:center; }
+        .gearblock .g{ font-size: calc(62px * var(--font-scale,1)); font-weight:800; line-height:.82; letter-spacing:-.03em; }
+        .spd-under{ margin-top: calc(4px * var(--font-scale,1)); white-space:nowrap; }
+        .spd-v{ font-size: calc(23px * var(--font-scale,1)); font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
+        .spd-u{ font-size: calc(10px * var(--font-scale,1)); color:var(--dim); font-weight:600; margin-left:3px; }
+    </style>
+</head>
+<body>
+    <div id="hud-wrapper" class="hud-wrapper">
+      <div class="hud-outer">
+        <!-- Inputs als eigenes Panel NEBEN der Karte: Gas/Brems-Linien + Balken -->
+        <div class="inputs-panel">
+            <svg id="input-trace" viewBox="0 0 150 52" preserveAspectRatio="none">
+                <polyline id="trace-brk" fill="none" stroke="#f87171" stroke-width="2" stroke-linejoin="round" points=""/>
+                <polyline id="trace-clu" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linejoin="round" points=""/>
+                <polyline id="trace-thr" fill="none" stroke="#5eea7e" stroke-width="2" stroke-linejoin="round" points=""/>
+            </svg>
+            <div class="vbars">
+                <div class="vbar-col">
+                    <div class="vbar-lbl">CLU</div>
+                    <div class="vbar-track"><div id="clutch-bar" class="vbar-fill clutch"></div></div>
+                    <div id="clutch-val" class="vbar-pct">0</div>
+                </div>
+                <div class="vbar-col">
+                    <div class="vbar-lbl">BRK</div>
+                    <div class="vbar-track"><div id="brake-bar" class="vbar-fill brake"></div></div>
+                    <div id="brake-val" class="vbar-pct">0</div>
+                </div>
+                <div class="vbar-col">
+                    <div class="vbar-lbl">THR</div>
+                    <div class="vbar-track"><div id="throttle-bar" class="vbar-fill throttle"></div></div>
+                    <div id="throttle-val" class="vbar-pct">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Haupt-Karte: Lenkrad · Gang(gross)+Speed · RPM/Bias -->
+        <div id="hud" class="hud-container">
+            <div id="status" class="status disconnected">iRacing nicht verbunden</div>
+
+            <!-- Rev-Bar (RPM + Shift-Lights) -->
+            <div id="rev" class="rev"></div>
+
+            <div class="hero">
+                <div class="steer">
+                    <div class="k">Steering</div>
+                    <div class="steer-wheel-wrap">
+                        <img id="steer-indicator" class="steer-wheel-svg" src="BMW_Lenkrad.png" alt="steering"/>
+                    </div>
+                </div>
+                <div class="gearblock">
+                    <div class="k">Gear</div>
+                    <div id="gear" class="g">-</div>
+                    <div class="spd-under"><span id="speed" class="spd-v">--</span><span class="spd-u">km/h</span></div>
+                </div>
+                <div class="side">
+                    <div class="stat"><div class="k">RPM</div><div id="rpm" class="sv">--</div></div>
+                    <div class="stat"><div class="k">Brake Bias</div><div id="brake-bias" class="sv">--.-%</div></div>
+                </div>
+            </div>
+        </div>
+      </div>
+        <div id="hud-resizer" class="hud-resizer"></div>
+    </div>
+
+    <script src="overlay-persistence.js"></script>
+    <script>
+        const persist = createOverlayPersistence('hud');
+
+        let ws = null;
+        let reconnectTimeout = null;
+
+        const hudWrapper  = document.getElementById("hud-wrapper");
+        const hudResizer  = document.getElementById("hud-resizer");
+        const hudEl       = document.getElementById("hud");
+        const statusEl    = document.getElementById("status");
+        const speedEl     = document.getElementById("speed");
+        const gearEl      = document.getElementById("gear");
+        const brakeBiasEl = document.getElementById("brake-bias");
+        const throttleBar = document.getElementById("throttle-bar");
+        const brakeBar    = document.getElementById("brake-bar");
+        const throttleVal = document.getElementById("throttle-val");
+        const brakeVal    = document.getElementById("brake-val");
+        const clutchBar   = document.getElementById("clutch-bar");
+        const clutchVal   = document.getElementById("clutch-val");
+        const steerIndicator = document.getElementById("steer-indicator");
+
+        // ── Rev-Bar (RPM + Shift-Lights) ──
+        const REV_SEGS = 24;
+        const revEl = document.getElementById('rev');
+        for (let i = 0; i < REV_SEGS; i++) { const s = document.createElement('div'); s.className = 'seg'; revEl.appendChild(s); }
+        const revSegs = Array.from(revEl.children);
+        const rpmEl = document.getElementById('rpm');
+        let _runMaxRpm = 0;
+        function renderRev(rpm, first, shift, last, blink) {
+            rpm = Number(rpm) || 0;
+            let redline = Number(last);
+            if (!(redline > 0)) { _runMaxRpm = Math.max(_runMaxRpm, rpm); redline = _runMaxRpm * 1.02 || 9000; }
+            const f  = Number(first) > 0 ? first : redline * 0.75;
+            const sh = Number(shift) > 0 ? shift : redline * 0.93;
+            const bl = Number(blink) > 0 ? blink : redline * 0.99;
+            const lit = Math.round(Math.max(0, Math.min(1, rpm / redline)) * REV_SEGS);
+            for (let i = 0; i < REV_SEGS; i++) {
+                const segRpm = (i + 1) / REV_SEGS * redline;
+                revSegs[i].className = i < lit ? ('seg on ' + (segRpm >= sh ? 'r' : segRpm >= f ? 'y' : 'g')) : 'seg';
+            }
+            revEl.classList.toggle('blink', bl > 0 && rpm >= bl);
+        }
+
+        // ── Input-Verlaufsgraph als SVG-Polyline (kein Canvas!) ──
+        // SVG rendert im normalen DOM-Repaint-Pfad wie die Balken (die flüssig
+        // liefen) — kein Bitmap-Textur-Upload ins transparente Fenster, das den
+        // Canvas so teuer machte und Lenkrad & Co. ausbremste.
+        const traceThr = document.getElementById("trace-thr");
+        const traceBrk = document.getElementById("trace-brk");
+        const traceClu = document.getElementById("trace-clu");
+        const TRACE_W = 150, TRACE_H = 52, TRACE_PAD = 3;
+        // Zeit-basiertes Fenster: "wie lange man die Inputs sieht" in Sekunden,
+        // konfigurierbar über payload.ui.hud.input_trace_sec bzw. den Manager
+        // (window.__setInputTraceSec). Unabhängig von der Broadcast-Rate.
+        // Max 10 s (Ivo): das Feld waechst mit der Dauer (48 px/s) — mehr als
+        // 480 px Verlauf sprengt das HUD. Der Manager-Regler endet ebenfalls
+        // bei 10 s; der Clamp hier faengt nur handgeschriebene Configs ab.
+        const TRACE_MIN_SEC = 0.5, TRACE_MAX_SEC = 10;
+        let traceWindowSec = 2.5;              // Default (~bisheriges Verhalten)
+        const tHist = [], thrHist = [], brkHist = [], cluHist = [];
+        let lastTs = 0, traceDirty = false;
+        function pushTrace(t, b, c) {
+            const now = performance.now() / 1000;
+            lastTs = now;
+            tHist.push(now); thrHist.push(t); brkHist.push(b); cluHist.push(c || 0);
+            // Samples älter als das Fenster (bezogen aufs jüngste) verwerfen
+            const cutoff = now - traceWindowSec;
+            let drop = 0;
+            while (drop < tHist.length && tHist[drop] < cutoff) drop++;
+            if (drop > 0) { tHist.splice(0, drop); thrHist.splice(0, drop); brkHist.splice(0, drop); cluHist.splice(0, drop); }
+            traceDirty = true;
+        }
+        function setTraceWindow(sec) {
+            const v = Number(sec);
+            if (Number.isFinite(v) && v > 0) {
+                traceWindowSec = Math.max(TRACE_MIN_SEC, Math.min(TRACE_MAX_SEC, v));
+                // Das ANZEIGEFELD waechst mit der Dauer: 48 px je Sekunde
+                // (2.5 s Default = 120 px = bisherige Breite). Vorher blieb das
+                // Feld immer gleich breit — 10 s Verlauf wurden in dieselben
+                // 120 px gequetscht wie 2.5 s: mehr Zeit, nichts zu erkennen.
+                // Skaliert ueber --font-scale mit dem restlichen HUD.
+                const svg = document.getElementById("input-trace");
+                if (svg) svg.style.width =
+                    `calc(${Math.round(traceWindowSec * 48)}px * var(--font-scale,1))`;
+                traceDirty = true;
+            }
+        }
+        window.__setInputTraceSec = setTraceWindow;   // Live-Push aus dem Manager
+        function drawTrace() {
+            const n = tHist.length;
+            if (n < 2) { if (traceThr) traceThr.setAttribute("points", ""); if (traceBrk) traceBrk.setAttribute("points", ""); if (traceClu) traceClu.setAttribute("points", ""); return; }
+            const yOf = v => (TRACE_H - TRACE_PAD) - Math.max(0, Math.min(1, v)) * (TRACE_H - 2 * TRACE_PAD);
+            // Rechter Rand = jüngstes Sample; x nach Alter (Zeit) skaliert.
+            const build = hist => {
+                let s = "";
+                for (let i = 0; i < n; i++) {
+                    const x = TRACE_W - ((lastTs - tHist[i]) / traceWindowSec) * TRACE_W;
+                    s += x.toFixed(1) + "," + yOf(hist[i]).toFixed(1) + " ";
+                }
+                return s;
+            };
+            if (traceBrk) traceBrk.setAttribute("points", build(brkHist));
+            if (traceClu) traceClu.setAttribute("points", build(cluHist));
+            if (traceThr) traceThr.setAttribute("points", build(thrHist));
+        }
+        // ~20 FPS, nur bei neuen Samples (kein rAF-Dauerloop).
+        setInterval(() => { if (traceDirty) { drawTrace(); traceDirty = false; } }, 50);
+
+        let hudScale = 1;
+        let isResizingHud = false;
+        let resizeStartX = 0;
+        let startScale = 1;
+        let baseWidth = null;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const saved = persist.restore();
+            if (saved !== null) {
+                hudScale = saved;
+                if (hudWrapper) hudWrapper.style.transform = `scale(${hudScale})`;
+            }
+        });
+
+        // -----------------------------------------
+        // Steering-Konfiguration
+        // -----------------------------------------
+        //
+        // mode:
+        //  - "normalized": data.steering ist bereits in [-1, 1]
+        //  - "degrees":   data.steering ist physischer Lenkwinkel in Grad
+        //  - "radians":   data.steering ist physischer Lenkwinkel in Radiant
+        //
+        // maxDegreesPerSide:
+        //  - Dein physischer / sim-maximaler Lenkeinschlag pro Seite.
+        //    Beispiel: 900° Lenkrad = 450° pro Seite → 450
+        //
+        // gaugeMaxAngle:
+        //  - Maximaler Winkel, den die HUD-Nadel pro Seite anzeigen soll.
+        //    Beispiel: 90, 135, 180, 270, 450 ...
+        //
+        const STEERING_CONFIG = {
+    mode: "degrees",
+    maxDegreesPerSide: 450,  // wird live aus data.steering_max_deg überschrieben
+    gaugeMaxAngle: 180,
+    fineTuneFactor: 1.0
+};
+
+
+        // Optional von außen aus Python/Overlay anpassbar:
+        // z.B.: window.setSteeringConfig("degrees", 450, 180);
+        window.setSteeringConfig = function (mode, maxDegreesPerSide, gaugeMaxAngle) {
+            if (mode === "normalized" || mode === "degrees" || mode === "radians") {
+                STEERING_CONFIG.mode = mode;
+            }
+            const mdps = Number(maxDegreesPerSide);
+            if (Number.isFinite(mdps) && mdps > 0) {
+                STEERING_CONFIG.maxDegreesPerSide = mdps;
+            }
+            const gma = Number(gaugeMaxAngle);
+            if (Number.isFinite(gma) && gma > 0) {
+                STEERING_CONFIG.gaugeMaxAngle = gma;
+            }
+        };
+
+        // Rohwert → HUD-Winkel (-gaugeMaxAngle .. +gaugeMaxAngle)
+        function mapSteeringToAngle(rawSteering) {
+            let s = Number(rawSteering);
+            if (!Number.isFinite(s)) s = 0;
+
+            let norm; // normiert auf [-1, 1]
+
+            switch (STEERING_CONFIG.mode) {
+                case "degrees": {
+                    // s ist Winkel in Grad
+                    norm = s / STEERING_CONFIG.maxDegreesPerSide;
+                    break;
+                }
+                case "radians": {
+                    // s ist Winkel in Radiant
+                    const maxRad = STEERING_CONFIG.maxDegreesPerSide * Math.PI / 180;
+                    norm = s / maxRad;
+                    break;
+                }
+                case "normalized":
+                default: {
+                    // s ist schon in [-1, 1]
+                    norm = s;
+                    break;
+                }
+            }
+
+            // sauber auf [-1, 1] begrenzen
+            if (norm < -1) norm = -1;
+            if (norm > 1)  norm = 1;
+
+            // -1 = Voll links, +1 = Voll rechts → -gaugeMaxAngle .. +gaugeMaxAngle im HUD
+            // fineTuneFactor korrigiert die ~90° -> ~100° Abweichung der Nadel
+            const angle = -norm * STEERING_CONFIG.gaugeMaxAngle * STEERING_CONFIG.fineTuneFactor;
+            return angle;
+        }
+
+        // Wird von Python aufgerufen:
+        // window.setEditMode(true/false)
+        window.setEditMode = function(edit) {
+            if (hudEl) {
+                if (edit) {
+                    hudEl.classList.add("edit-mode");
+                } else {
+                    hudEl.classList.remove("edit-mode");
+                }
+            }
+            if (hudWrapper) {
+                if (edit) {
+                    hudWrapper.classList.add("edit-mode");
+                } else {
+                    hudWrapper.classList.remove("edit-mode");
+                }
+            }
+        };
+
+        function setDisconnected(msg) {
+            if (!statusEl) return;
+            statusEl.textContent = msg || "iRacing nicht verbunden";
+            statusEl.classList.remove("connected");
+            statusEl.classList.add("disconnected");
+        }
+
+        function setConnected() {
+            if (!statusEl) return;
+            statusEl.textContent = "iRacing verbunden";
+            statusEl.classList.remove("disconnected");
+            statusEl.classList.add("connected");
+        }
+
+        function applyTelemetry(data) {
+            if (data && data.connected === false) {
+                setDisconnected("iRacing nicht verbunden");
+            } else {
+                setConnected();
+            }
+
+            if (!data) return;
+
+            if (typeof data.speed !== "undefined" && speedEl) {
+                speedEl.textContent = Math.round(data.speed).toString();
+            }
+            if (typeof data.gear !== "undefined" && gearEl) {
+                // Bei iRacing ist 0 = Neutral, -1 = Rückwärtsgang
+                let gearText = data.gear === 0 ? "N" : data.gear === -1 ? "R" : data.gear.toString();
+                gearEl.textContent = gearText;
+            }
+            if (typeof data.brake_bias !== "undefined" && brakeBiasEl) {
+                let bb = Number(data.brake_bias);
+                if (!Number.isFinite(bb)) {
+                    brakeBiasEl.textContent = "--.-%";
+                } else {
+                    brakeBiasEl.textContent = bb.toFixed(1) + "%";
+                }
+            }
+
+            // RPM-Wert + Rev-Bar
+            if (rpmEl) {
+                rpmEl.textContent = (typeof data.rpm === "number" && data.rpm > 0)
+                    ? Math.round(data.rpm).toLocaleString("de-DE") : "--";
+            }
+            renderRev(data.rpm, data.rpm_first, data.rpm_shift, data.rpm_last, data.rpm_blink);
+
+            // Pedale: Werte holen, vertikale Balken (von unten) + Verlaufsgraph
+            let t = Number(data.throttle); if (!Number.isFinite(t)) t = 0; t = Math.min(Math.max(t, 0), 1);
+            let b = Number(data.brake);    if (!Number.isFinite(b)) b = 0; b = Math.min(Math.max(b, 0), 1);
+            if (throttleBar) throttleBar.style.height = (t * 100).toFixed(0) + "%";
+            if (throttleVal) throttleVal.textContent = Math.round(t * 100);
+            if (brakeBar)    brakeBar.style.height = (b * 100).toFixed(0) + "%";
+            if (brakeVal)    brakeVal.textContent = Math.round(b * 100);
+            let cl = Number(data.clutch); if (!Number.isFinite(cl)) cl = 0; cl = Math.min(Math.max(cl, 0), 1);
+            if (clutchBar)   clutchBar.style.height = (cl * 100).toFixed(0) + "%";
+            if (clutchVal)   clutchVal.textContent = Math.round(cl * 100);
+            pushTrace(t, b, cl);
+
+            // Lenkwinkel-Anzeige
+            if (typeof data.steering_max_deg === "number" && data.steering_max_deg > 0) {
+                STEERING_CONFIG.maxDegreesPerSide = data.steering_max_deg;
+                STEERING_CONFIG.gaugeMaxAngle = data.steering_max_deg;
+            }
+            if (steerIndicator && typeof data.steering !== "undefined") {
+                const angle = mapSteeringToAngle(data.steering);
+                steerIndicator.style.transform = `rotate(${angle}deg)`;
+            }
+        }
+
+        // OBS-Clients bekommen keine Manager-Injektion -> Konfig reist im Payload
+        // mit (payload.ui.hud). Hier nur die Trace-Dauer; nur bei Änderung setzen.
+        let _lastTraceSec = null;
+        function applyUiConfig(d) {
+            const u = d && d.ui && d.ui.hud;
+            if (u && typeof u.input_trace_sec === "number" && u.input_trace_sec !== _lastTraceSec) {
+                _lastTraceSec = u.input_trace_sec;
+                setTraceWindow(u.input_trace_sec);
+            }
+        }
+
+        window.handleMessage = function(raw) {
+            const d = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            document.body.style.visibility = _shouldShow(d.connected, d.is_replay) ? 'visible' : 'hidden';
+            if (window.__applyCardBgAlpha) window.__applyCardBgAlpha(d.card_bg_alpha);
+            applyUiConfig(d);
+            applyTelemetry(d);
+        };
+
+        function connect() {
+            try {
+                const _wsHost = (location.hostname && location.hostname !== 'localhost') ? location.hostname : '127.0.0.1';
+                ws = new WebSocket(`ws://${_wsHost}:8765`);
+            } catch (e) {
+                console.error("WebSocket Fehler:", e);
+                setDisconnected("Verbindungsfehler");
+                scheduleReconnect();
+                return;
+            }
+
+            ws.onopen = () => {
+                console.log("WebSocket verbunden");
+                setConnected();
+            };
+
+            ws.onclose = () => {
+                console.log("WebSocket getrennt");
+                setDisconnected("iRacing nicht verbunden");
+                scheduleReconnect();
+            };
+
+            ws.onerror = (err) => {
+                console.error("WebSocket Error:", err);
+                setDisconnected("WebSocket Fehler");
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    document.body.style.visibility = _shouldShow(data.connected, data.is_replay) ? 'visible' : 'hidden';
+                    if (window.__applyCardBgAlpha) window.__applyCardBgAlpha(data.card_bg_alpha);
+                    applyTelemetry(data);
+                } catch (e) {
+                    console.error("Fehler beim Verarbeiten der Telemetrie:", e);
+                }
+            };
+        }
+
+        function scheduleReconnect() {
+            if (reconnectTimeout) {
+                clearTimeout(reconnectTimeout);
+            }
+            reconnectTimeout = setTimeout(connect, 2000);
+        }
+
+        // HUD-Resize per Maus (nur im Edit-Mode sinnvoll)
+        function onHudResize(e) {
+            if (!isResizingHud || !baseWidth) return;
+
+            const dx = e.clientX - resizeStartX;
+            let newScale = startScale + dx / baseWidth;
+
+            if (newScale < 0.5) newScale = 0.5;
+            if (newScale > 2.5) newScale = 2.5;
+
+            hudScale = newScale;
+            hudWrapper.style.transform = `scale(${hudScale})`;
+            persist.setScale(hudScale);
+        }
+
+        function stopHudResize() {
+            if (!isResizingHud) return;
+            isResizingHud = false;
+            persist.saveScale(hudScale);
+            document.removeEventListener("mousemove", onHudResize);
+            document.removeEventListener("mouseup", stopHudResize);
+        }
+
+        if (hudWrapper && hudResizer) {
+            hudResizer.addEventListener("mousedown", (e) => {
+                isResizingHud = true;
+                resizeStartX = e.clientX;
+                startScale = hudScale;
+
+                const rect = hudWrapper.getBoundingClientRect();
+                baseWidth = rect.width / hudScale;
+
+                document.addEventListener("mousemove", onHudResize);
+                document.addEventListener("mouseup", stopHudResize);
+
+                e.preventDefault();
+                e.stopPropagation();
+            });
+        }
+
+        // ── Sichtbarkeits-Modus ──────────────────────────
+        window._visibilityMode = 'race_and_replay';
+        window.setVisibilityMode = function(mode) { window._visibilityMode = mode; };
+        function _shouldShow(connected, isReplay) {
+          const m = window._visibilityMode || 'race_and_replay';
+          if (m === 'always') return true;
+          if (!connected) return false;
+          if (m === 'race_and_replay') return true;
+          if (m === 'race')   return !isReplay;
+          if (m === 'replay') return !!isReplay;
+          return true;
+        }
+
+        // Live-Betrieb: direkt verbinden
+        setDisconnected("iRacing nicht verbunden");
+        connect();
+    </script>
+</body>
+</html>

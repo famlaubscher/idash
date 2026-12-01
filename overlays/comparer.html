@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none';
+               script-src 'self' 'unsafe-inline';
+               style-src 'self' 'unsafe-inline';
+               img-src 'self' data:;
+               font-src 'self';
+               connect-src 'self' https://api.anthropic.com;
+               base-uri 'none';
+               form-action 'none';
+               object-src 'none'">
+<title>iRacing Setup Comparer</title>
+<style>
+  :root {
+    --bg: #0d1117; --bg2: #161b22; --bg3: #21262d;
+    --border: #30363d; --text: #e6edf3; --text-dim: #8b949e;
+    --accent: #58a6ff; --green: #3fb950; --yellow: #d29922;
+    --font: system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+  header { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 10px 20px; display: flex; align-items: center; gap: 20px; flex-shrink: 0; }
+  header h1 { font-size: 15px; font-weight: 700; }
+  .meta { font-size: 11px; color: var(--text-dim); }
+  .meta span { color: var(--text); font-weight: 600; }
+
+  .panels { display: grid; grid-template-columns: 1fr 1fr; flex: 1; overflow: hidden; }
+
+  .panel { display: flex; flex-direction: column; border-right: 1px solid var(--border); overflow: hidden; }
+  .panel:last-child { border-right: none; }
+
+  .panel-header { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 8px 14px; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .panel-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+  .label-a { color: var(--accent); }
+  .label-b { color: var(--green); }
+  .panel-filename { font-size: 11px; color: var(--text-dim); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn-clear { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 14px; padding: 0 2px; line-height: 1; }
+  .btn-clear:hover { color: var(--text); }
+
+  .drop-zone { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 2px dashed var(--border); margin: 12px; border-radius: 10px; cursor: pointer; transition: all .15s; color: var(--text-dim); }
+  .drop-zone:hover, .drop-zone.over { border-color: var(--accent); color: var(--accent); background: rgba(88,166,255,.04); }
+  .drop-zone.over-b { border-color: var(--green); color: var(--green); background: rgba(63,185,80,.04); }
+  .drop-zone svg { width: 36px; height: 36px; opacity: .4; }
+  .drop-zone p { font-size: 13px; }
+  .drop-zone small { font-size: 11px; opacity: .6; }
+
+  .setup-content { flex: 1; overflow-y: auto; display: none; }
+
+  .sec-header { background: var(--bg3); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 4px 14px; font-size: 10px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--text-dim); }
+  .sec-header:first-child { border-top: none; }
+
+  .param { display: flex; justify-content: space-between; align-items: center; padding: 4px 14px; border-bottom: 1px solid rgba(48,54,61,.4); gap: 8px; }
+  .param:hover { background: rgba(255,255,255,.025); }
+  .param-name { color: var(--text-dim); flex: 1; }
+  .param-val { font-weight: 600; text-align: right; white-space: nowrap; }
+  .diff-a .param-val { color: var(--accent); background: rgba(88,166,255,.13); padding: 1px 6px; border-radius: 4px; }
+  .diff-b .param-val { color: var(--green); background: rgba(63,185,80,.13); padding: 1px 6px; border-radius: 4px; }
+
+  .bottom { background: var(--bg2); border-top: 1px solid var(--border); padding: 8px 16px; display: flex; align-items: center; gap: 12px; flex-shrink: 0; font-size: 12px; color: var(--text-dim); }
+  .diff-badge { background: var(--yellow); color: #000; font-weight: 700; font-size: 11px; padding: 2px 8px; border-radius: 10px; }
+  .api-input { background: var(--bg3); border: 1px solid var(--border); color: var(--text); padding: 5px 10px; border-radius: 6px; font-size: 12px; width: 240px; font-family: monospace; }
+  .api-input::placeholder { color: var(--text-dim); }
+  .btn-ai { background: linear-gradient(135deg,#7c3aed,#4f46e5); border: none; color: #fff; padding: 6px 16px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .btn-ai:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-ai:hover:not(:disabled) { opacity: .85; }
+
+  #ai-panel { position: fixed; right: 0; top: 79px; bottom: 41px; width: 400px; background: var(--bg2); border-left: 1px solid var(--border); transform: translateX(100%); transition: transform .25s ease; display: flex; flex-direction: column; z-index: 50; }
+  #ai-panel.open { transform: translateX(0); }
+  .panels.ai-open { grid-template-columns: 1fr 1fr; margin-right: 400px; }
+  .ai-head { padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .ai-head h2 { font-size: 13px; font-weight: 700; flex: 1; }
+  .btn-close { background: none; border: none; color: var(--text-dim); font-size: 16px; cursor: pointer; line-height: 1; }
+  .btn-close:hover { color: var(--text); }
+  .ai-body { flex: 1; overflow-y: auto; padding: 14px; line-height: 1.65; font-size: 13px; }
+  .ai-body h3 { color: var(--accent); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; margin: 14px 0 5px; }
+  .ai-body p { margin-bottom: 9px; }
+  .ai-body ul { padding-left: 16px; margin-bottom: 9px; }
+  .ai-body li { margin-bottom: 4px; }
+  .ai-body strong { color: var(--text); }
+  .ai-loading { display: flex; align-items: center; gap: 10px; color: var(--text-dim); padding: 16px 0; }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .ai-body table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 12px; }
+  .ai-body th { background: var(--bg3); color: var(--text-dim); font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: .4px; padding: 5px 8px; border: 1px solid var(--border); text-align: left; }
+  .ai-body td { padding: 5px 8px; border: 1px solid var(--border); vertical-align: top; }
+  .ai-body tr:nth-child(even) td { background: rgba(255,255,255,.02); }
+  .ai-body code { background: var(--bg3); padding: 1px 5px; border-radius: 3px; font-family: monospace; font-size: 11px; }
+  .ai-body hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
+  .ai-body .spacer { height: 6px; }
+  .ai-body .fazit { background: rgba(88,166,255,.08); border-left: 3px solid var(--accent); padding: 7px 10px; border-radius: 0 6px 6px 0; margin: 8px 0; font-size: 12px; color: var(--text); }
+  .ai-body em { color: var(--text-dim); font-style: normal; }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 2px; background: var(--bg2); border-bottom: 1px solid var(--border); padding: 0 14px; flex-shrink: 0; }
+  .tab { background: none; border: none; color: var(--text-dim); padding: 9px 16px; font-size: 12px; font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+  .tabpane { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Rundenvergleich */
+  .lap-toolbar { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 10px 16px; display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; flex-shrink: 0; }
+  .lap-toolbar .fld { display: flex; flex-direction: column; gap: 3px; }
+  .lap-toolbar label { font-size: 10px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .5px; }
+  .lap-toolbar select { background: var(--bg3); border: 1px solid var(--border); color: var(--text); padding: 6px 9px; border-radius: 6px; font-size: 12px; min-width: 250px; }
+  .btn-go { background: var(--accent); border: none; color: #0d1117; font-weight: 700; padding: 7px 16px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+  .btn-go:disabled { opacity: .4; cursor: not-allowed; }
+  #lap-result { flex: 1; overflow: hidden; padding: 12px 16px; display: flex; flex-direction: column; }
+  .lap-hint { color: var(--text-dim); padding: 24px; text-align: center; }
+  .lc-cols { display: flex; gap: 16px; flex: 1; min-height: 0; }
+  .lc-col { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+  .lc-map { position: relative; flex: 1; min-height: 0; }
+  .lc-hdr { display: flex; flex-direction: column; gap: 5px; margin-bottom: 6px; }
+  .lc-nm { font-size: 12px; font-weight: 700; letter-spacing: .05em; }
+  .lc-col select { background: var(--bg3); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; font-size: 13px; width: 100%; }
+  .lc-card { position: absolute; top: 2px; left: 2px; background: var(--bg2); border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+  .lc-card2 { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
+  .ex-fuel { margin-bottom: 9px; }
+  .ex-lbl { font-size: 9px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--text-dim); margin-bottom: 2px; }
+  .ex-fuel-v { font-size: 19px; font-weight: 700; color: var(--text); line-height: 1; }
+  .ex-unit { font-size: 11px; font-weight: 500; color: var(--text-dim); }
+  .ex-sub { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+  .ex-tires { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .tire { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; }
+  .t-top { display: flex; align-items: baseline; justify-content: space-between; }
+  .t-c { font-size: 10px; font-weight: 700; color: var(--text-dim); letter-spacing: .5px; }
+  .t-temp { font-size: 16px; font-weight: 700; }
+  .wearbar { height: 4px; border-radius: 2px; background: #0d1117; overflow: hidden; }
+  .wearbar > i { display: block; height: 100%; border-radius: 2px; }
+  .t-sub { font-size: 9.5px; color: var(--text-dim); }
+  .t-sub2 { font-size: 9.5px; color: var(--text-dim); }
+  .t-deg { font-size: 10px; font-weight: 700; }
+  .spark { height: 16px; margin: 1px 0; }
+  .spark svg { width: 100%; height: 16px; display: block; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⚙ Setup Comparer</h1>
+  <div class="meta" id="meta-a">Setup A: <span>—</span></div>
+  <div class="meta">vs</div>
+  <div class="meta" id="meta-b">Setup B: <span>—</span></div>
+</header>
+
+<div id="tab-values" class="tabpane">
+<div class="panels" id="panels">
+  <!-- Panel A -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-label label-a">A</span>
+      <span class="panel-filename" id="fname-a">Keine Datei</span>
+      <button class="btn-clear" id="clear-a" style="display:none" onclick="clearSide('a')" title="Entfernen">✕</button>
+    </div>
+    <div class="drop-zone" id="drop-a">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+      <p>HTM-Datei hier ablegen</p>
+      <small>oder klicken zum Auswählen</small>
+    </div>
+    <div class="setup-content" id="content-a"></div>
+  </div>
+
+  <!-- Panel B -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-label label-b">B</span>
+      <span class="panel-filename" id="fname-b">Keine Datei</span>
+      <button class="btn-clear" id="clear-b" style="display:none" onclick="clearSide('b')" title="Entfernen">✕</button>
+    </div>
+    <div class="drop-zone" id="drop-b">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+      <p>HTM-Datei hier ablegen</p>
+      <small>oder klicken zum Auswählen</small>
+    </div>
+    <div class="setup-content" id="content-b"></div>
+  </div>
+</div>
+
+<div class="bottom" id="bottom-bar">
+  <span id="diff-info">Lade zwei Setups um Unterschiede zu sehen</span>
+  <input class="api-input" id="api-key" type="password" placeholder="Anthropic API Key (sk-ant-…)" />
+  <button class="btn-ai" id="btn-ai" disabled onclick="analyze()">✦ KI-Analyse</button>
+</div>
+</div><!-- /tab-values -->
+
+<div id="ai-panel">
+  <div class="ai-head">
+    <h2>✦ KI-Analyse</h2>
+    <button class="btn-close" onclick="closeAI()">✕</button>
+  </div>
+  <div class="ai-body" id="ai-body"></div>
+</div>
+
+<input type="file" id="file-input" accept=".htm,.html" style="display:none">
+
+<script>
+  let setupA = null, setupB = null, activeTarget = null;
+
+  // ── File input ────────────────────────────────────────────
+  ['a','b'].forEach(side => {
+    const zone = document.getElementById('drop-' + side);
+    zone.addEventListener('click', () => { activeTarget = side; document.getElementById('file-input').click(); });
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add(side === 'b' ? 'over-b' : 'over'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('over','over-b'));
+    zone.addEventListener('drop', e => {
+      e.preventDefault();
+      zone.classList.remove('over','over-b');
+      const file = e.dataTransfer.files[0];
+      if (file) readFile(side, file);
+    });
+  });
+
+  document.getElementById('file-input').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (file && activeTarget) readFile(activeTarget, file);
+    e.target.value = '';
+  });
+
+  function readFile(side, file) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const setup = parseSetup(e.target.result);
+      if (side === 'a') setupA = setup; else setupB = setup;
+      document.getElementById('fname-' + side).textContent = file.name;
+      document.getElementById('clear-' + side).style.display = '';
+      document.getElementById('drop-' + side).style.display = 'none';
+      document.getElementById('content-' + side).style.display = 'block';
+      const meta = setup.meta;
+      document.getElementById('meta-' + side).innerHTML =
+        `Setup ${esc(side.toUpperCase())}: <span>${esc(meta.setup || file.name)}</span>${meta.track ? ' · ' + esc(meta.track) : ''}`;
+      render();
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  function clearSide(side) {
+    if (side === 'a') setupA = null; else setupB = null;
+    document.getElementById('fname-' + side).textContent = 'Keine Datei';
+    document.getElementById('clear-' + side).style.display = 'none';
+    document.getElementById('drop-' + side).style.display = '';
+    document.getElementById('content-' + side).style.display = 'none';
+    document.getElementById('meta-' + side).innerHTML = `Setup ${side.toUpperCase()}: <span>—</span>`;
+    render();
+  }
+
+  // ── Parser ────────────────────────────────────────────────
+  function parseSetup(html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const result = { meta: {}, sections: [] };
+
+    const title = doc.querySelector('H2');
+    if (title) {
+      const m = title.textContent.match(/(\S+)\s+setup:\s*(\S+)[\s\S]*?track:\s*(.+)/i);
+      if (m) { result.meta.car = m[1]; result.meta.setup = m[2]; result.meta.track = m[3].trim(); }
+    }
+
+    doc.querySelectorAll('H2').forEach(h2 => {
+      const name = h2.textContent.replace(/:/g,'').trim();
+      if (!name || name.startsWith('iRacing') || name === 'Notes') return;
+
+      let html = '';
+      let n = h2.nextSibling;
+      while (n && !(n.nodeType===1 && n.tagName?.toUpperCase()==='H2')) {
+        html += n.outerHTML || n.textContent || '';
+        n = n.nextSibling;
+      }
+
+      const params = [];
+      const re = /([^<:\n]+):<U>([^<]*)<\/U>/gi;
+      let m;
+      while ((m = re.exec(html)) !== null) {
+        const k = m[1].trim(), v = m[2].trim();
+        if (k && v) params.push({ key: k, value: v });
+      }
+      if (params.length) result.sections.push({ name, params });
+    });
+
+    return result;
+  }
+
+  // ── Render ────────────────────────────────────────────────
+  function render() {
+    if (!setupA && !setupB) {
+      document.getElementById('diff-info').textContent = 'Lade zwei Setups um Unterschiede zu sehen';
+      return;
+    }
+
+    const map = new Map();
+    [[setupA,'a'],[setupB,'b']].forEach(([s,side]) => {
+      if (!s) return;
+      s.sections.forEach(sec => {
+        if (!map.has(sec.name)) map.set(sec.name, {a:[],b:[]});
+        map.get(sec.name)[side] = sec.params;
+      });
+    });
+
+    let diffs = 0, hA = '', hB = '';
+    map.forEach((data, secName) => {
+      const pA = Object.fromEntries((data.a||[]).map(p=>[p.key,p.value]));
+      const pB = Object.fromEntries((data.b||[]).map(p=>[p.key,p.value]));
+      const keys = [...new Set([...Object.keys(pA),...Object.keys(pB)])];
+      let sA = '', sB = '';
+      keys.forEach(k => {
+        const va = pA[k]||'', vb = pB[k]||'';
+        const diff = va !== vb && (va||vb);
+        if (diff) diffs++;
+        sA += `<div class="param${diff?' diff-a':''}"><span class="param-name">${esc(k)}</span><span class="param-val">${esc(va||'—')}</span></div>`;
+        sB += `<div class="param${diff?' diff-b':''}"><span class="param-name">${esc(k)}</span><span class="param-val">${esc(vb||'—')}</span></div>`;
+      });
+      hA += `<div class="sec-header">${esc(secName)}</div>${sA}`;
+      hB += `<div class="sec-header">${esc(secName)}</div>${sB}`;
+    });
+
+    if (setupA) document.getElementById('content-a').innerHTML = hA;
+    if (setupB) document.getElementById('content-b').innerHTML = hB;
+
+    const info = document.getElementById('diff-info');
+    if (setupA && setupB) {
+      info.innerHTML = diffs === 0
+        ? 'Setups sind <strong>identisch</strong>'
+        : `<span class="diff-badge">${diffs}</span> Unterschied${diffs!==1?'e':''}`;
+    } else {
+      info.textContent = 'Zweites Setup laden um zu vergleichen';
+    }
+
+    syncScroll();
+    updateAnalyzeBtn();
+  }
+
+  function syncScroll() {
+    const a = document.getElementById('content-a');
+    const b = document.getElementById('content-b');
+    let lock = false;
+    a.onscroll = () => { if(!lock){lock=true; b.scrollTop=a.scrollTop; setTimeout(()=>lock=false,0);} };
+    b.onscroll = () => { if(!lock){lock=true; a.scrollTop=b.scrollTop; setTimeout(()=>lock=false,0);} };
+  }
+
+  function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  // ── API Key aus localStorage ──────────────────────────────
+  const savedKey = localStorage.getItem('anthropic_key');
+  if (savedKey) document.getElementById('api-key').value = savedKey;
+  document.getElementById('api-key').addEventListener('change', e => {
+    localStorage.setItem('anthropic_key', e.target.value);
+  });
+
+  // ── KI-Analyse ────────────────────────────────────────────
+  function updateAnalyzeBtn() {
+    const hasBoth = setupA && setupB;
+    document.getElementById('btn-ai').disabled = !hasBoth;
+  }
+
+  async function analyze() {
+    const apiKey = document.getElementById('api-key').value.trim();
+    if (!apiKey) { alert('Bitte Anthropic API Key eingeben.'); return; }
+    if (!setupA || !setupB) return;
+
+    document.getElementById('ai-panel').classList.add('open');
+    document.getElementById('panels').classList.add('ai-open');
+    document.getElementById('ai-body').innerHTML = '<div class="ai-loading"><div class="spinner"></div>Analysiere Setup-Unterschiede…</div>';
+    document.getElementById('btn-ai').disabled = true;
+
+    // Unterschiede sammeln
+    const diffs = [];
+    const map = new Map();
+    [[setupA,'a'],[setupB,'b']].forEach(([s,side]) => {
+      if (!s) return;
+      s.sections.forEach(sec => {
+        if (!map.has(sec.name)) map.set(sec.name,{a:[],b:[]});
+        map.get(sec.name)[side] = sec.params;
+      });
+    });
+    map.forEach((data, secName) => {
+      const pA = Object.fromEntries((data.a||[]).map(p=>[p.key,p.value]));
+      const pB = Object.fromEntries((data.b||[]).map(p=>[p.key,p.value]));
+      [...new Set([...Object.keys(pA),...Object.keys(pB)])].forEach(k => {
+        const va = pA[k]||'—', vb = pB[k]||'—';
+        if (va !== vb) diffs.push(`[${secName}] ${k}: "${va}" → "${vb}"`);
+      });
+    });
+
+    const nameA = setupA.meta.setup || 'A';
+    const nameB = setupB.meta.setup || 'B';
+
+    const prompt = `Du bist ein erfahrener iRacing-Coach und Setup-Experte.
+
+Fahrzeug: ${setupA.meta.car||'?'} | Strecke: ${setupA.meta.track||'?'}
+Setup A: "${nameA}" vs Setup B: "${nameB}"
+
+Unterschiede (Format: [Sektion] Parameter: "Wert A" → "Wert B"):
+${diffs.map(d=>'• '+d).join('\n')}
+
+Analysiere auf Deutsch, kompakt und praxisnah.
+
+Strukturiere die Antwort nach Sektionen (z.B. Fahrwerk, Dämpfer, Aerodynamik).
+Für jede Sektion eine Tabelle mit genau diesen 4 Spalten:
+| Parameter | ${nameA} | ${nameB} | Wirkung |
+
+- Spalte "${nameA}": der Wert aus Setup A
+- Spalte "${nameB}": der Wert aus Setup B
+- Spalte "Wirkung": kurze Erklärung was diese Änderung bewirkt
+
+Nach jeder Tabelle ein > Fazit: ... (eine Zeile was das für das Fahrverhalten bedeutet)
+
+Am Ende: kurze Gesamtempfehlung welches Setup für welche Situation besser geeignet ist.`;
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true',
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 1500,
+          messages: [{ role: 'user', content: prompt }]
+        })
+      });
+      if (!res.ok) throw new Error((await res.json().catch(()=>({}))).error?.message || `HTTP ${res.status}`);
+      const text = (await res.json()).content?.[0]?.text || '';
+      document.getElementById('ai-body').innerHTML = formatAI(text);
+    } catch(e) {
+      document.getElementById('ai-body').innerHTML = `<p style="color:#f85149">Fehler: ${esc(e.message)}</p>`;
+    } finally {
+      document.getElementById('btn-ai').disabled = false;
+    }
+  }
+
+  function formatAI(t) {
+    const lines = t.split('\n');
+    let html = '', inUl = false, inTable = false, tableRows = [];
+
+    const flushTable = () => {
+      if (!tableRows.length) return;
+      let th = '', tbody = '';
+      tableRows.forEach((row, i) => {
+        const cells = row.split('|').map(c => c.trim()).filter((_,j,a) => j>0 && j<a.length-1);
+        if (i === 0) th = cells.map(c=>`<th>${md(c)}</th>`).join('');
+        else if (i === 1) return; // separator row
+        else tbody += '<tr>' + cells.map(c=>`<td>${md(c)}</td>`).join('') + '</tr>';
+      });
+      html += `<table><thead><tr>${th}</tr></thead><tbody>${tbody}</tbody></table>`;
+      tableRows = []; inTable = false;
+    };
+
+    const flushUl = () => { if (inUl) { html += '</ul>'; inUl = false; } };
+
+    lines.forEach(line => {
+      const trimmed = line.trim();
+
+      // Tabelle
+      if (trimmed.startsWith('|')) {
+        flushUl();
+        inTable = true;
+        tableRows.push(trimmed);
+        return;
+      } else if (inTable) {
+        flushTable();
+      }
+
+      // Leerzeile
+      if (!trimmed) { flushUl(); html += '<div class="spacer"></div>'; return; }
+
+      // Separator ---
+      if (/^---+$/.test(trimmed)) { flushUl(); html += '<hr>'; return; }
+
+      // Überschriften
+      if (/^#{1,3} /.test(trimmed)) {
+        flushUl();
+        html += `<h3>${md(trimmed.replace(/^#+\s*/,''))}</h3>`;
+        return;
+      }
+
+      // Blockquote / Fazit
+      if (trimmed.startsWith('> ')) {
+        flushUl();
+        html += `<div class="fazit">${md(trimmed.slice(2))}</div>`;
+        return;
+      }
+
+      // Liste
+      if (/^[•\-\*] /.test(trimmed)) {
+        if (!inUl) { html += '<ul>'; inUl = true; }
+        html += `<li>${md(trimmed.replace(/^[•\-\*] /,''))}</li>`;
+        return;
+      }
+
+      // Nummerierte Liste
+      if (/^\d+\. /.test(trimmed)) {
+        flushUl();
+        html += `<p><strong>${trimmed.match(/^\d+/)[0]}.</strong> ${md(trimmed.replace(/^\d+\.\s*/,''))}</p>`;
+        return;
+      }
+
+      flushUl();
+      html += `<p>${md(trimmed)}</p>`;
+    });
+
+    flushUl();
+    if (inTable) flushTable();
+    return html;
+  }
+
+  function md(s) {
+    // Erst HTML escapen, dann nur erlaubtes Markdown wieder als Tags zulassen
+    return esc(s)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/`(.+?)`/g, '<code>$1</code>');
+  }
+
+  function closeAI() {
+    document.getElementById('ai-panel').classList.remove('open');
+    document.getElementById('panels').classList.remove('ai-open');
+  }
+
+  // ── Tabs + Rundenvergleich ──────────────────────────────────────
+  function switchTab(name){
+    document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===name));
+    document.getElementById('tab-values').style.display = name==='values' ? 'flex' : 'none';
+    document.getElementById('tab-laps').style.display   = name==='laps'   ? 'flex' : 'none';
+    if(name!=='values') closeAI();
+    if(name==='laps' && !window._ibtLoaded) loadIbtList();
+  }
+
+  async function loadIbtList(){
+    window._ibtLoaded = true;
+    const selA=document.getElementById('ibt-a'), selB=document.getElementById('ibt-b'), res=document.getElementById('lap-result');
+    try{
+      const list = await (await fetch('/api/ibt')).json();
+      if(!Array.isArray(list) || !list.length){ res.innerHTML='<div class="lap-hint">Keine .ibt-Dateien gefunden.</div>'; return; }
+      const fmt = it => { const d=new Date(it.mtime*1000); return `${it.setup||'?'} · ${d.toLocaleDateString()} ${d.toLocaleTimeString().slice(0,5)} · ${it.size_mb} MB`; };
+      const opts = list.map(it=>`<option value="${esc(it.file)}">${esc(fmt(it))}</option>`).join('');
+      selA.innerHTML=opts; selB.innerHTML=opts;
+      selA.selectedIndex=0;
+      const other=list.findIndex(it=>it.setup && it.setup!==list[0].setup);
+      selB.selectedIndex = other>0 ? other : Math.min(1, list.length-1);
+    }catch(e){ res.innerHTML='<div class="lap-hint">Fehler beim Laden der .ibt-Liste.</div>'; window._ibtLoaded=false; }
+  }
+
+  async function runLapCompare(){
+    const a=document.getElementById('ibt-a').value, b=document.getElementById('ibt-b').value;
+    const btn=document.getElementById('btn-cmp'), res=document.getElementById('lap-result');
+    if(!a || !b) return;
+    if(a===b){ res.innerHTML='<div class="lap-hint">Bitte zwei verschiedene Stints wählen.</div>'; return; }
+    btn.disabled=true; const bl=btn.textContent; btn.textContent='Analysiere…';
+    res.innerHTML='<div class="lap-hint">Analysiere .ibt … (kann ein paar Sekunden dauern)</div>';
+    try{
+      const cfg = await (await fetch('/api/lap_compare?files='+encodeURIComponent(a)+','+encodeURIComponent(b))).json();
+      if(cfg.error) res.innerHTML='<div class="lap-hint">'+esc(cfg.error)+'</div>';
+      else renderLapCompare(cfg, res);
+    }catch(e){ res.innerHTML='<div class="lap-hint">Analyse fehlgeschlagen.</div>'; }
+    btn.disabled=false; btn.textContent=bl;
+  }
+
+  function degradation(laps){const tk=['LF','RF','LR','RR'],out={};const bl=[...laps].sort((a,b)=>(a.lapnum||0)-(b.lapnum||0));
+    const f=bl[0],l=bl[bl.length-1],span=Math.max(1,(l.lapnum||1)-(f.lapnum||1));
+    tk.forEach(k=>{const w0=f.ex&&f.ex.tires[k]?f.ex.tires[k].wear:null,w1=l.ex&&l.ex.tires[k]?l.ex.tires[k].wear:null;
+      out[k]=(w0!=null&&w1!=null&&w0>w1)?(w0-w1)/span:null;});return out;}
+  function wearSeries(S){const tk=['LF','RF','LR','RR'],bl=[...S.laps].sort((a,b)=>(a.lapnum||0)-(b.lapnum||0)),out={};let mn=100;
+    tk.forEach(k=>{const arr=bl.map(l=>l.ex&&l.ex.tires[k]?l.ex.tires[k].wear:null);out[k]=arr;arr.forEach(v=>{if(v!=null&&v<mn)mn=v;});});
+    out._yMin=Math.max(0,Math.floor(mn-4));return out;}
+  function fuelMeta(S,selval,ex){
+    if(selval==='avg'){const best=S.laps.slice(0,Math.min(5,S.laps.length));
+      const fv=best.map(l=>l.ex&&l.ex.fuel).filter(x=>x!=null);
+      if(!fv.length)return{avgMode:true,avg:null,n:0};
+      return{avgMode:true,avg:fv.reduce((a,b)=>a+b,0)/fv.length,min:Math.min.apply(null,fv),max:Math.max.apply(null,fv),n:fv.length};}
+    return{avgMode:false,avg:ex&&ex.fuel!=null?ex.fuel:null,level:ex&&ex.level!=null?ex.level:null};}
+  function spark(vals,yMin,color){const v=vals.filter(x=>x!=null);if(v.length<2)return'';
+    const W=90,H=16,yMax=100,rng=Math.max(1,yMax-yMin),n=vals.length;
+    const pts=vals.map((val,i)=>{const x=(i/(n-1))*W,y=H-((val-yMin)/rng)*H;return x.toFixed(1)+','+y.toFixed(1);}).join(' ');
+    const lx=W,ly=H-((vals[n-1]-yMin)/rng)*H;
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`+
+      `<circle cx="${lx}" cy="${ly.toFixed(1)}" r="2.2" fill="${color}"/></svg>`;}
+  function renderLapCompare(cfg, host){
+    host.innerHTML='';
+    const setups=cfg.setups, smin=cfg.smin, smax=cfg.smax, NS="http://www.w3.org/2000/svg";
+    // Hochkante Strecken (z.B. Spa) automatisch quer legen, damit beide Maps
+    // nebeneinander auf eine Seite passen.
+    let geo=cfg.geo.map(g=>[g[0],g[1]]);
+    {let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const g of geo){if(g[0]<x0)x0=g[0];if(g[0]>x1)x1=g[0];if(g[1]<y0)y0=g[1];if(g[1]>y1)y1=g[1];}if((y1-y0)>(x1-x0))geo=geo.map(g=>[g[1],-g[0]]);}
+    const N=geo.length;
+    const head=document.createElement('div'); head.style.cssText='margin-bottom:10px';
+    head.innerHTML=`<div style="font-size:14px;font-weight:700">${esc(cfg.car||'')}</div>`+
+      `<div style="font-size:12px;color:var(--text-dim)">${esc(cfg.track||'')} · ${esc(cfg.date||'')}</div>`+
+      `<div style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text-dim);margin-top:6px;flex-wrap:wrap">`+
+      `<span>langsam</span><span style="width:100px;height:8px;border-radius:4px;display:inline-block;background:linear-gradient(90deg,#e34948,#eda100,#1baf7a)"></span><span>schnell</span>`+
+      `<span style="margin-left:6px">${smin}–${smax} km/h</span>`+
+      `<span style="margin-left:6px;display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:50%;background:#22d3ee;display:inline-block"></span>Topspeed</span>`+
+      `<span style="margin-left:8px">Kurve-Label: <b style="color:var(--text)">Entry › Apex › Exit</b></span></div>`;
+    host.appendChild(head);
+    const cols=document.createElement('div'); cols.className='lc-cols'; host.appendChild(cols);
+    let mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9,cX=0,cY=0;
+    for(const g of geo){const px=g[0],py=-g[1];if(px<mnx)mnx=px;if(px>mxx)mxx=px;if(py<mny)mny=py;if(py>mxy)mxy=py;cX+=px;cY+=py;}
+    cX/=N;cY/=N;const rawW=mxx-mnx;
+    const FS=Math.round(rawW*0.047),R=Math.round(FS*0.32),SW=Math.round(FS*0.34),OFF=Math.round(FS*0.75),OUT=Math.max(2,Math.round(FS*0.07));
+    const pad=Math.round(FS*3.6),vb=`${(mnx-pad).toFixed(0)} ${(mny-pad).toFixed(0)} ${(rawW+2*pad).toFixed(0)} ${(mxy-mny+2*pad).toFixed(0)}`;
+    const el=(t,at)=>{const e=document.createElementNS(NS,t);for(const k in at)e.setAttribute(k,at[k]);return e;};
+    function col(k){let t=Math.max(0,Math.min(1,(k-smin)/(smax-smin)));let a,b,f;const Rr=[227,73,72],A=[237,161,0],G=[27,175,122];if(t<0.5){f=t/0.5;a=Rr;b=A;}else{f=(t-0.5)/0.5;a=A;b=G;}return`rgb(${Math.round(a[0]+(b[0]-a[0])*f)},${Math.round(a[1]+(b[1]-a[1])*f)},${Math.round(a[2]+(b[2]-a[2])*f)})`;}
+    function tempCol(t){if(t==null)return'#8b949e';if(t<78)return'#4f9fe0';if(t<92)return'#3fb950';if(t<104)return'#d29922';return'#e34948';}
+    function remainCol(r){if(r==null)return'#8b949e';if(r>70)return'#3fb950';if(r>45)return'#d29922';return'#e34948';}
+    function degCol(d){if(d==null)return'#8b949e';if(d<2.2)return'#3fb950';if(d<3.2)return'#d29922';return'#e34948';}
+    function detectCorners(p){const W=6,sm=p.map((_,i)=>{let s=0,c=0;for(let j=Math.max(0,i-W);j<Math.min(N,i+W+1);j++){s+=p[j];c++;}return s/c;});const cor=[];let last=-999;for(let i=0;i<N;i++){let lo=Math.max(0,i-14),hi=Math.min(N,i+14),mn=Math.min.apply(null,sm.slice(lo,hi));if(sm[i]===mn&&i-last>8&&sm[i]<205){cor.push(i);last=i;}}return cor;}
+    const ALL=[];for(const k in setups)for(const l of setups[k].laps)ALL.push(l);
+    const REF=geo.map((_,i)=>{let s=0;for(const l of ALL)s+=l.sp[i];return s/ALL.length;});
+    const CORNERS=detectCorners(REF);
+    function avgEx(ls){const tk=['LF','RF','LR','RR'],F=[],L=[],T={},P={},W={};tk.forEach(k=>{T[k]=[];P[k]=[];W[k]=[];});for(const l of ls){const e=l.ex;if(!e)continue;if(e.fuel!=null)F.push(e.fuel);if(e.level!=null)L.push(e.level);tk.forEach(k=>{const t=e.tires&&e.tires[k];if(t){if(t.temp!=null)T[k].push(t.temp);if(t.press!=null)P[k].push(t.press);if(t.wear!=null)W[k].push(t.wear);}});}const av=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,ti={};tk.forEach(k=>ti[k]={temp:av(T[k]),press:av(P[k]),wear:av(W[k])});return{fuel:av(F),level:av(L),tires:ti};}
+    function exCard(ex,deg,fm,series){if(!ex)return'';const tk=['LF','RF','LR','RR'];let cells='';
+      for(const k of tk){const t=(ex.tires&&ex.tires[k])||{};
+        const temp=t.temp!=null?Math.round(t.temp):null,rest=t.wear!=null?Math.round(t.wear):null,pr=t.press!=null?Math.round(t.press):null;
+        const dr=deg&&deg[k]!=null?deg[k]:null,avg=!!(fm&&fm.avgMode);
+        const viz=avg
+          ?`<div class="spark">${series&&series[k]?spark(series[k],series._yMin,remainCol(rest)):''}</div>`
+          :`<div class="wearbar"><i style="width:${rest!=null?Math.max(3,Math.min(100,rest)):0}%;background:${remainCol(rest)}"></i></div>`;
+        const line1=avg
+          ?`<span style="color:${degCol(dr)}">${dr!=null?'▼ '+dr.toFixed(1)+' %/Rd':'–'}</span>`
+          :`Rest ${rest!=null?rest+'%':'–'}`;
+        cells+=`<div class="tire"><div class="t-top"><span class="t-c">${k}</span>`+
+          `<span class="t-temp" style="color:${tempCol(temp)}">${temp!=null?temp+'°':'–'}</span></div>`+
+          viz+
+          `<div class="t-sub">${line1}</div>`+
+          `<div class="t-sub2">${pr!=null?pr+' kPa':'– kPa'}</div></div>`;}
+      let fuelHtml;
+      if(fm&&fm.avgMode){const a=fm.avg!=null?fm.avg.toFixed(2):'–';
+        fuelHtml=`<div class="ex-lbl">Ø Verbrauch · ${fm.n||0} Runden</div>`+
+          `<div class="ex-fuel-v">${a}<span class="ex-unit"> L/Runde</span></div>`+
+          `${fm.n?`<div class="ex-sub">Spanne ${fm.min.toFixed(2)}–${fm.max.toFixed(2)} L</div>`:''}`;
+      }else{const a=fm&&fm.avg!=null?fm.avg.toFixed(2):'–',lvl=fm&&fm.level!=null?fm.level.toFixed(1):null;
+        fuelHtml=`<div class="ex-lbl">Sprit</div><div class="ex-fuel-v">${a}<span class="ex-unit"> L/Runde</span></div>`+
+          `${lvl!=null?`<div class="ex-sub">Tank ${lvl} L</div>`:''}`;}
+      return `<div class="ex-fuel">${fuelHtml}</div><div class="ex-tires">${cells}</div>`;}
+    function profile(key,sel){const laps=setups[key].laps;if(sel==='avg'){const n=Math.min(5,laps.length),best=laps.slice(0,n),out=[];for(let i=0;i<N;i++){let s=0;for(const l of best)s+=l.sp[i];out.push(s/n);}return{sp:out,label:'Ø beste '+n,sub:n+' Runden gemittelt',ex:avgEx(best)};}const l=laps[sel];return{sp:l.sp,label:l.label,sub:'Einzelrunde',ex:l.ex};}
+    function chip(x,y,txt,stroke,fill,tcol){const g=el('g',{});const w=txt.length*FS*0.62+FS*0.9,h=FS*1.55;g.appendChild(el('rect',{x:x-w/2,y:y-h/2,width:w,height:h,rx:FS*0.4,fill:fill,stroke:stroke,'stroke-width':OUT}));const t=el('text',{x:x,y:y+FS*0.36,'text-anchor':'middle','font-size':FS,'font-weight':700,fill:tcol});t.textContent=txt;g.appendChild(t);return g;}
+    function chip3(x,y,e,m,xx){const g=el('g',{});const txt=e+' › '+m+' › '+xx;const w=txt.length*FS*0.52+FS*1.1,h=FS*1.55;
+      g.appendChild(el('rect',{x:x-w/2,y:y-h/2,width:w,height:h,rx:FS*0.4,fill:'#161b22',stroke:'#30363d','stroke-width':OUT}));
+      const t=el('text',{x:x,y:y+FS*0.36,'text-anchor':'middle','font-size':FS});
+      const add=(s,fill,fw)=>{const ts=document.createElementNS(NS,'tspan');ts.setAttribute('fill',fill);ts.setAttribute('font-weight',fw);ts.textContent=s;t.appendChild(ts);};
+      add(e,'#8b949e',600);add(' › ','#5b636d',600);add(String(m),'#e6edf3',800);add(' › ','#5b636d',600);add(String(xx),'#8b949e',600);
+      g.appendChild(t);return g;}
+    function drawMap(svg,sp){svg.innerHTML='';
+      for(let i=1;i<N;i++)svg.appendChild(el('line',{x1:geo[i-1][0].toFixed(1),y1:(-geo[i-1][1]).toFixed(1),x2:geo[i][0].toFixed(1),y2:(-geo[i][1]).toFixed(1),stroke:col((sp[i-1]+sp[i])/2),'stroke-width':SW,'stroke-linecap':'round'}));
+      CORNERS.forEach(bi=>{let lo=Math.max(0,bi-8),hi=Math.min(N,bi+9),mn=1e9,mi=bi;for(let j=lo;j<hi;j++)if(sp[j]<mn){mn=sp[j];mi=j;}
+        const back=Math.max(0,mi-32),fwd=Math.min(N-1,mi+32);let lp=mi,rp=mi;for(let j=back;j<=mi;j++)if(sp[j]>sp[lp])lp=j;for(let j=mi;j<=fwd;j++)if(sp[j]>sp[rp])rp=j;
+        const eIdx=Math.round(mi-(mi-lp)*0.55),xIdx=Math.round(mi+(rp-mi)*0.55);
+        const entry=Math.round(sp[eIdx]),mid=Math.round(mn),exitS=Math.round(sp[xIdx]);
+        const px=geo[mi][0],py=-geo[mi][1];svg.appendChild(el('circle',{cx:px,cy:py,r:R,fill:'#0d1117',stroke:'#e6edf3','stroke-width':OUT}));
+        const dx=px-cX,dy=py-cY,dl=Math.hypot(dx,dy)||1;svg.appendChild(chip3(px+dx/dl*OFF,py+dy/dl*OFF,entry,mid,exitS));});
+      let ti=0;for(let i=0;i<N;i++)if(sp[i]>sp[ti])ti=i;const tx=geo[ti][0],ty=-geo[ti][1],dx=tx-cX,dy=ty-cY,dl=Math.hypot(dx,dy)||1;
+      svg.appendChild(el('circle',{cx:tx,cy:ty,r:R*1.4,fill:'#22d3ee',stroke:'#0d1117','stroke-width':OUT}));
+      svg.appendChild(chip(tx+dx/dl*OFF,ty+dy/dl*OFF,Math.round(sp[ti])+'↑','#22d3ee','#22d3ee','#06232b'));}
+    for(const key in setups){
+      const S=setups[key],acc=S.accent;
+      const colDiv=document.createElement('div');colDiv.className='lc-col';
+      const hdr=document.createElement('div');hdr.className='lc-hdr';
+      const nm=document.createElement('span');nm.className='lc-nm';nm.textContent=key.toUpperCase();nm.style.color=acc;
+      const sel=document.createElement('select');const oA=document.createElement('option');oA.value='avg';oA.textContent='Ø beste '+Math.min(5,S.laps.length);sel.appendChild(oA);
+      S.laps.forEach((l,i)=>{const o=document.createElement('option');o.value=i;o.textContent='Runde '+(i+1)+' · '+l.label;sel.appendChild(o);});
+      hdr.appendChild(nm);hdr.appendChild(sel);colDiv.appendChild(hdr);
+      const wrap=document.createElement('div');wrap.className='lc-map';
+      const svg=el('svg',{viewBox:vb,preserveAspectRatio:'xMidYMid meet',role:'img',style:'position:absolute;top:0;left:0;width:100%;height:100%;overflow:visible;display:block'});wrap.appendChild(svg);
+      const card=document.createElement('div');card.className='lc-card';wrap.appendChild(card);colDiv.appendChild(wrap);
+      const card2=document.createElement('div');card2.className='lc-card2';colDiv.appendChild(card2);cols.appendChild(colDiv);
+      (function(sel,svg,card,card2,S,acc,key){const DEG=degradation(S.laps),SERIES=wearSeries(S);function render(){const p=profile(key,sel.value);drawMap(svg,p.sp);let top=0;for(const v of p.sp)if(v>top)top=v;const tt=S.track_temp!=null?S.track_temp.toFixed(1)+'°C':'–';
+        card.innerHTML=`<div style="font-size:11px;font-weight:700;color:${acc};margin-bottom:3px">${esc(key.toUpperCase())}</div>`+
+          `<div style="font-size:19px;font-weight:600;line-height:1">${esc(p.label)}</div>`+
+          `<div style="font-size:10px;color:var(--text-dim);margin-bottom:5px">${esc(p.sub)}</div>`+
+          `<div style="display:grid;grid-template-columns:auto auto;gap:1px 8px;font-size:11px;color:var(--text-dim)">`+
+          `<span>Top</span><span style="text-align:right;color:var(--text)">${Math.round(top)} km/h</span>`+
+          `<span>TrackT</span><span style="text-align:right;color:var(--text)">${tt}</span></div>`;card2.innerHTML=exCard(p.ex,DEG,fuelMeta(S,sel.value,p.ex),SERIES);}
+      sel.addEventListener('change',render);render();})(sel,svg,card,card2,S,acc,key);
+    }
+  }
+</script>
+</body>
+</html>

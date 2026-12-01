@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<title>Track Engineer — Ton-Vorschau</title>
+<style>
+  :root { --accent:#4A8EC4; }
+  body{margin:0;background:#0d1117;color:#c9d1d9;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:22px;max-width:640px;}
+  h1{font-size:19px;font-weight:600;margin:0 0 3px;}
+  .sub{color:#8b949e;font-size:13px;margin:0 0 20px;}
+  .big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:16px;font-size:17px;font-weight:600;
+       color:#fff;background:var(--accent);border:none;border-radius:11px;cursor:pointer;margin-bottom:8px;}
+  .big:hover{filter:brightness(1.08);}
+  .row{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;}
+  .row button{flex:1;min-width:120px;padding:10px;font-size:13px;color:#e6edf3;background:#161b22;border:1px solid #30363d;
+              border-radius:8px;cursor:pointer;}
+  .row button:hover{background:#1c2230;border-color:#3d4757;}
+  .card{background:#11161d;border:1px solid #21262d;border-radius:11px;padding:14px 16px;margin-bottom:14px;}
+  .card h2{font-size:12px;font-weight:700;letter-spacing:.12em;color:#8b949e;margin:0 0 12px;text-transform:uppercase;}
+  .ctl{display:flex;align-items:center;gap:12px;margin:9px 0;}
+  .ctl label{flex:0 0 128px;font-size:13px;color:#c9d1d9;}
+  .ctl input[type=range]{flex:1;accent-color:var(--accent);}
+  .ctl .val{flex:0 0 72px;text-align:right;font-family:ui-monospace,"Cascadia Mono",monospace;font-size:13px;color:#fff;}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#3a4350;transition:background .05s,transform .05s;}
+  .dot.on{background:#e2483f;transform:scale(1.5);}
+  .seqdots{display:flex;gap:9px;align-items:center;margin:4px 0 14px;height:14px;}
+  .seqdots .lbl{font-size:11px;color:#6b7280;margin-left:6px;}
+  .readout{font-family:ui-monospace,monospace;font-size:12px;color:#8b949e;background:#0b0e13;border:1px solid #21262d;
+           border-radius:8px;padding:10px 12px;white-space:pre;}
+</style>
+</head>
+<body>
+  <h1>Track Engineer — Ton-Vorschau</h1>
+  <p class="sub">Bremscue mit Countdown. Gleiche Web-Audio-Töne wie im Overlay. Frequenzen live justierbar.</p>
+
+  <button class="big" id="playSeq">▶ &nbsp;Bremscue abspielen &nbsp;·&nbsp; „Bremse · Bremse · Bremse · LOS!"</button>
+  <div class="seqdots" id="seqdots"></div>
+
+  <div class="row">
+    <button id="playPre">Pre-Bremse</button>
+    <button id="playStart">Bremse LOS</button>
+    <button id="playGas">Gas</button>
+  </div>
+
+  <div class="card">
+    <h2>Pre-Bremse (Countdown-Warnung)</h2>
+    <div class="ctl"><label>Frequenz</label><input type="range" id="preHz" min="300" max="1800" step="10" value="440"><span class="val" id="preHzV">440 Hz</span></div>
+    <div class="ctl"><label>Länge</label><input type="range" id="preMs" min="20" max="250" step="5" value="110"><span class="val" id="preMsV">110 ms</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Bremse LOS (Bremspunkt)</h2>
+    <div class="ctl"><label>Frequenz</label><input type="range" id="startHz" min="500" max="2200" step="10" value="1400"><span class="val" id="startHzV">1400 Hz</span></div>
+    <div class="ctl"><label>Länge</label><input type="range" id="startMs" min="40" max="500" step="10" value="110"><span class="val" id="startMsV">110 ms</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Gas</h2>
+    <div class="ctl"><label>Frequenz</label><input type="range" id="gasHz" min="500" max="2000" step="10" value="1040"><span class="val" id="gasHzV">1040 Hz</span></div>
+    <div class="ctl"><label>Länge</label><input type="range" id="gasMs" min="20" max="250" step="5" value="70"><span class="val" id="gasMsV">70 ms</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Sequenz</h2>
+    <div class="ctl"><label>Anzahl Countdown</label><input type="range" id="count" min="1" max="6" step="1" value="3"><span class="val" id="countV">3</span></div>
+    <div class="ctl"><label>Intervall</label><input type="range" id="interval" min="30" max="150" step="5" value="70"><span class="val" id="intervalV">0.70 s</span></div>
+    <div class="ctl"><label>Lautstärke</label><input type="range" id="vol" min="0" max="100" step="5" value="60"><span class="val" id="volV">60 %</span></div>
+  </div>
+
+  <div class="readout" id="readout"></div>
+
+<script>
+// ── Web Audio, identisch zur Overlay-Logik (Sinus, 8ms Fade) ──────────
+let ctx = null;
+function ensureAudio(){
+  if(!ctx){ const AC = window.AudioContext||window.webkitAudioContext; ctx = new AC(); }
+  if(ctx.state === "suspended") ctx.resume();
+  return ctx;
+}
+function playTone(freqHz, ms, vol, at){
+  const c = ensureAudio();
+  const t0 = at != null ? at : c.currentTime;
+  const dur = ms/1000, fade = 0.008;
+  const g = Math.max(0, Math.min(1, vol));
+  if(g <= 0) return t0+dur;
+  const osc = c.createOscillator(), gain = c.createGain();
+  osc.type = "sine";
+  osc.frequency.value = freqHz;
+  gain.gain.setValueAtTime(0, t0);
+  gain.gain.linearRampToValueAtTime(g, t0 + fade);
+  gain.gain.setValueAtTime(g, t0 + Math.max(fade, dur - fade));
+  gain.gain.linearRampToValueAtTime(0, t0 + dur);
+  osc.connect(gain).connect(c.destination);
+  osc.start(t0); osc.stop(t0 + dur + 0.02);
+  return t0 + dur;
+}
+
+const $ = id => document.getElementById(id);
+const S = {
+  preHz:$("preHz"), preMs:$("preMs"), startHz:$("startHz"), startMs:$("startMs"),
+  gasHz:$("gasHz"), gasMs:$("gasMs"),
+  count:$("count"), interval:$("interval"), vol:$("vol"),
+};
+function vals(){
+  return {
+    preHz:+S.preHz.value, preMs:+S.preMs.value,
+    startHz:+S.startHz.value, startMs:+S.startMs.value,
+    gasHz:+S.gasHz.value, gasMs:+S.gasMs.value,
+    count:+S.count.value, interval:+S.interval.value/100, vol:+S.vol.value/100,
+  };
+}
+function refresh(){
+  const v = vals();
+  $("preHzV").textContent  = v.preHz + " Hz";
+  $("preMsV").textContent  = v.preMs + " ms";
+  $("startHzV").textContent= v.startHz + " Hz";
+  $("startMsV").textContent= v.startMs + " ms";
+  $("gasHzV").textContent  = v.gasHz + " Hz";
+  $("gasMsV").textContent  = v.gasMs + " ms";
+  $("countV").textContent  = v.count;
+  $("intervalV").textContent = v.interval.toFixed(2) + " s";
+  $("volV").textContent    = Math.round(v.vol*100) + " %";
+  // Dots für die Sequenz
+  const dd = $("seqdots"); dd.innerHTML = "";
+  for(let i=0;i<v.count;i++){ const d=document.createElement("span"); d.className="dot"; d.dataset.k=i; dd.appendChild(d); }
+  const s=document.createElement("span"); s.className="dot"; s.style.background="#e2b04a"; s.dataset.k="start"; dd.appendChild(s);
+  const l=document.createElement("span"); l.className="lbl"; l.textContent="↑ Bremspunkt (LOS)"; dd.appendChild(l);
+  // Readout (zum Zurückmelden der Wunschwerte)
+  $("readout").textContent =
+    `Pre-Bremse:  ${v.preHz} Hz · ${v.preMs} ms   ×${v.count} @ ${v.interval.toFixed(2)}s\n`+
+    `Bremse LOS:  ${v.startHz} Hz · ${v.startMs} ms\n`+
+    `Gas:         ${v.gasHz} Hz · ${v.gasMs} ms`;
+}
+Object.values(S).forEach(el => el.addEventListener("input", refresh));
+
+function flash(k, atMs){
+  setTimeout(()=>{ const d=document.querySelector(`.dot[data-k="${k}"]`); if(d){ d.classList.add("on"); setTimeout(()=>d.classList.remove("on"),120);} }, atMs);
+}
+function playSequence(){
+  const v = vals(), c = ensureAudio();
+  let t = c.currentTime + 0.05;
+  const startMs = c.currentTime;
+  for(let k=0;k<v.count;k++){
+    playTone(v.preHz, v.preMs, v.vol*0.6, t);
+    flash(k, (t - startMs)*1000);
+    t += v.interval;
+  }
+  playTone(v.startHz, v.startMs, v.vol, t);
+  flash("start", (t - startMs)*1000);
+}
+$("playSeq").addEventListener("click", playSequence);
+$("playPre").addEventListener("click", ()=>{ const v=vals(); playTone(v.preHz, v.preMs, v.vol*0.6); });
+$("playStart").addEventListener("click", ()=>{ const v=vals(); playTone(v.startHz, v.startMs, v.vol); });
+$("playGas").addEventListener("click", ()=>{ const v=vals(); playTone(v.gasHz, v.gasMs, v.vol); });
+
+refresh();
+</script>
+</body>
+</html>

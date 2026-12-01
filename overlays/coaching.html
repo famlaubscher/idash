@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <title>Track Engineer Overlay</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0;
+      background: transparent;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #e5e7eb;
+      visibility: hidden;
+    }
+    .te-wrapper { display: inline-block; position: relative; transform-origin: top left; padding: 4px; }
+
+    .te-card {
+      display: inline-flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 10px 13px;
+      border-radius: 11px;
+      background: rgba(13,16,20, var(--card-bg-alpha, 0.86));
+      border: 1px solid rgba(255,255,255,0.08);
+      min-width: 150px;
+      font-variant-numeric: tabular-nums;
+    }
+    .te-card.edit-mode { outline: 2px solid rgba(248,113,113,0.9); }
+    .te-card.discarded { border-color: rgba(240,180,41,0.35); }
+
+    /* ── Record header ── */
+    .te-head {
+      display: flex; align-items: center; gap: 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      padding-bottom: 7px;
+    }
+    .te-dot { width: 8px; height: 8px; border-radius: 50%; background: #f0613f; }
+    .te-dot.pulse { animation: tePulse 1.4s ease-in-out infinite; }
+    @keyframes tePulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .te-rec { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; color: #fff; }
+    /* Live-Cue-Zähler der laufenden Aufnahme-Runde (wächst beim Fahren) */
+    .te-cur { margin-left: 8px; font-family: ui-monospace, "Cascadia Mono", monospace; font-size: 11px; color: rgba(255,255,255,0.45); }
+    .te-lap { margin-left: auto; font-family: ui-monospace, "Cascadia Mono", monospace; font-size: 11px; color: rgba(255,255,255,0.55); }
+    /* Cue-Anzahl der gespeicherten Referenz — rot, wenn verdächtig wenig */
+    .te-cues { font-family: ui-monospace, "Cascadia Mono", monospace; font-size: 10.5px; color: rgba(255,255,255,0.55); }
+    .te-cues.low { color: #f0613f; }
+
+    .te-time { font-family: ui-monospace, "Cascadia Mono", monospace; font-size: 21px; font-weight: 600; color: #fff; line-height: 1; }
+    .te-time.struck { color: rgba(255,255,255,0.45); text-decoration: line-through; }
+
+    .te-status { display: flex; align-items: center; gap: 6px; font-family: ui-monospace, monospace; font-size: 11px; }
+    .te-status.best { color: #2fd07f; }
+    .te-status.discarded { color: #f0b429; }
+    .te-status.slower { color: rgba(255,255,255,0.45); }
+
+    /* ── Play / cue ── */
+    .te-coachhead { display: flex; align-items: center; gap: 8px; }
+    .te-coachlbl { font-size: 11px; font-weight: 600; letter-spacing: 0.1em; color: rgba(255,255,255,0.7); }
+    .te-on { margin-left: auto; font-family: ui-monospace, monospace; font-size: 10px; color: #2fd07f; }
+    .te-cuerow { display: flex; align-items: center; gap: 9px; }
+    .te-cuedot { width: 11px; height: 11px; border-radius: 50%; background: #5d646e; }
+    .te-cuetxt { font-size: 14px; font-weight: 600; letter-spacing: 0.04em; color: #fff; }
+    .te-bar { height: 5px; background: rgba(255,255,255,0.10); border-radius: 3px; overflow: hidden; }
+    .te-bar > i { display: block; height: 100%; width: 0%; background: #5d646e; border-radius: 3px; }
+    .te-dist { font-family: ui-monospace, monospace; font-size: 9.5px; color: rgba(255,255,255,0.4); }
+
+    .te-resizer {
+      position: absolute; right: -4px; bottom: -4px;
+      width: 10px; height: 10px; border-radius: 50%;
+      background: rgba(148,163,184,0.85); cursor: nwse-resize; display: none;
+    }
+    .te-wrapper.edit-mode .te-resizer { display: block; }
+  </style>
+</head>
+<body>
+  <div id="te-wrapper" class="te-wrapper">
+    <div id="te-card" class="te-card">
+      <!-- Record-Ansicht -->
+      <div id="rec-view">
+        <div class="te-head">
+          <span class="te-dot pulse"></span>
+          <span class="te-rec">REC</span>
+          <span id="rec-cur" class="te-cur">● 0</span>
+          <span id="rec-lap" class="te-lap">LAP 1</span>
+        </div>
+        <div id="rec-time" class="te-time" style="margin-top:7px;">--:--.---</div>
+        <div id="rec-cues" class="te-cues" style="margin-top:4px; display:none;"></div>
+        <div id="rec-status" class="te-status" style="margin-top:7px; display:none;"></div>
+      </div>
+      <!-- Play-Ansicht -->
+      <div id="play-view" style="display:none;">
+        <div class="te-coachhead" style="margin-bottom:9px;">
+          <span class="te-cuedot" style="width:8px;height:8px;background:#5ca0d6;"></span>
+          <span class="te-coachlbl">COACH</span>
+          <span class="te-on">&#9654; ON</span>
+        </div>
+        <div class="te-cuerow"><span id="cue-dot" class="te-cuedot"></span><span id="cue-txt" class="te-cuetxt">—</span></div>
+        <div class="te-bar" style="margin-top:9px;"><i id="cue-bar"></i></div>
+        <div id="cue-dist" class="te-dist" style="margin-top:6px;">—</div>
+      </div>
+    </div>
+    <div id="te-resizer" class="te-resizer"></div>
+  </div>
+
+  <script src="overlay-persistence.js"></script>
+  <script>
+    const _wsHost = (location.hostname && location.hostname !== 'localhost') ? location.hostname : '127.0.0.1';
+    const WS_URL  = `ws://${_wsHost}:8765`;
+
+    const wrapper  = document.getElementById("te-wrapper");
+    const card     = document.getElementById("te-card");
+    const resizer  = document.getElementById("te-resizer");
+    const recView  = document.getElementById("rec-view");
+    const playView = document.getElementById("play-view");
+    const recLap   = document.getElementById("rec-lap");
+    const recCur   = document.getElementById("rec-cur");
+    const recTime  = document.getElementById("rec-time");
+    const recCues  = document.getElementById("rec-cues");
+    const recStat  = document.getElementById("rec-status");
+    const cueDot   = document.getElementById("cue-dot");
+    const cueTxt   = document.getElementById("cue-txt");
+    const cueBar   = document.getElementById("cue-bar");
+    const cueDist  = document.getElementById("cue-dist");
+
+    const CUE_COLOR = { lift: "#f0b429", brake: "#e24b4a", gas: "#2fd07f" };
+    const CUE_LABEL = { lift: "LIFT", brake: "BREMSEN", gas: "GAS" };
+    const STATUS_LABEL = { best: "neue Beste", discarded: "verworfen", slower: "langsamer" };
+
+    // ── Audio-Cues im Browser (Web Audio) ───────────────────────────
+    // Zuverlässiger als winsound aus dem Server-Thread (war stumm) und
+    // funktioniert auch in OBS. Drei unterscheidbare Töne wie im Backend.
+    // Bremscue mit Countdown (nur Bremse): "pre" = Pre-Bremse (vertrauter Bremston,
+    // 440 Hz, als Warnung), "start" = Bremse LOS (höher, 1400 Hz, im Bremsmoment).
+    const BEEP_HZ = { lift: 760, brake: 440, gas: 1040, pre: 440, start: 1400 };
+    const BEEP_MS = { lift: 70,  brake: 110, gas: 70, pre: 110, start: 110 };
+    let audioCtx = null, lastFireSeq = null;
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        try { audioCtx = new AC(); } catch(e) { return null; }
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(()=>{});
+      return audioCtx;
+    }
+    function playBeep(type, vol) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const g = Math.max(0, Math.min(1, vol == null ? 0.6 : vol));
+      if (g <= 0) return;
+      const dur = (BEEP_MS[type] || 80) / 1000;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = BEEP_HZ[type] || 600;
+      const t0 = ctx.currentTime, fade = 0.008;   // 8ms gegen Klicken
+      gain.gain.setValueAtTime(0, t0);
+      gain.gain.linearRampToValueAtTime(g, t0 + fade);
+      gain.gain.setValueAtTime(g, t0 + Math.max(fade, dur - fade));
+      gain.gain.linearRampToValueAtTime(0, t0 + dur);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    }
+
+    window.setEditMode = function(edit) {
+      card.classList.toggle("edit-mode", !!edit);
+      wrapper.classList.toggle("edit-mode", !!edit);
+    };
+
+    let socket = null, reconnectTimer = null;
+    const persist = createOverlayPersistence('coaching');
+    let scale = 1;
+    let isResizing = false, resizeStartX = 0, resizeBaseWidth = null, resizeStartScale = 1;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const saved = persist.restore();
+      if (saved !== null) { scale = saved; wrapper.style.transform = `scale(${scale})`; }
+    });
+
+    function fmtTime(sec) {
+      if (!Number.isFinite(sec) || sec <= 0) return "--:--.---";
+      const m = Math.floor(sec / 60);
+      const s = (sec - m * 60);
+      return `${m}:${s.toFixed(3).padStart(6, "0")}`;
+    }
+
+    function applyTE(te) {
+      if (!te || typeof te !== "object") return false;
+      // Cue-Töne live aus dem Payload übernehmen (im Manager einstellbar).
+      if (te.tones) {
+        for (const k of ["pre", "start", "gas"]) {
+          const t = te.tones[k];
+          if (t) { if (t.hz != null) BEEP_HZ[k] = t.hz; if (t.ms != null) BEEP_MS[k] = t.ms; }
+        }
+      }
+      const mode = te.mode;
+      if (mode === "record") {
+        recView.style.display = "";
+        playView.style.display = "none";
+        recLap.textContent = "LAP " + ((te.lap_count || 0) + 1);
+        // Live-Cues der laufenden Runde (wächst beim Fahren)
+        if (recCur) recCur.textContent = "● " + (te.cur_events || 0);
+        const best = te.best_lap;
+        const st = te.last_status;
+        card.classList.toggle("discarded", st === "discarded");
+        recTime.textContent = fmtTime(best);
+        recTime.classList.toggle("struck", st === "discarded");
+        // Cue-Anzahl der gespeicherten Referenz — rot, wenn verdächtig wenig (<4)
+        if (recCues) {
+          const n = te.ref_events || 0;
+          if (n > 0) {
+            recCues.style.display = "";
+            recCues.textContent = n + " Cues gespeichert";
+            recCues.classList.toggle("low", n < 4);
+          } else {
+            recCues.style.display = "none";
+          }
+        }
+        if (st && STATUS_LABEL[st]) {
+          recStat.style.display = "";
+          recStat.className = "te-status " + st;
+          recStat.textContent = (st === "best" ? "▲ " : st === "discarded" ? "✖ " : "") + STATUS_LABEL[st];
+        } else {
+          recStat.style.display = "none";
+        }
+        return true;
+      } else if (mode === "play") {
+        recView.style.display = "none";
+        playView.style.display = "";
+        card.classList.remove("discarded");
+        // Audio-Cue: bei jedem neuen fire.seq einen Ton spielen. fire ist beim
+        // Play-Start None (Server-Reset), daher ist der erste Seq-Wechsel immer
+        // ein echter Cue und soll klingen.
+        const fire = te.fire;
+        if (fire && typeof fire.seq === "number" && fire.seq !== lastFireSeq) {
+          // Alpin-Start: "pre" = leiserer Countdown-Piepser, "start" = Bremston auf
+          // höherer Tonhöhe (das "Los!"). Sonst normaler Cue-Ton.
+          if (fire.pre)        playBeep("pre",   te.volume * 0.6);
+          else if (fire.start) playBeep("start", te.volume);
+          else                 playBeep(fire.type, te.volume);
+          lastFireSeq = fire.seq;
+        }
+        const cue = te.next_cue;
+        if (cue && cue.type) {
+          const col = CUE_COLOR[cue.type] || "#5d646e";
+          cueDot.style.background = col;
+          cueTxt.textContent = CUE_LABEL[cue.type] || cue.type;
+          cueBar.style.background = col;
+          const inM = Number.isFinite(cue.in_m) ? cue.in_m : null;
+          // Balken füllt sich, je näher der Punkt (0..120m Fenster)
+          const frac = inM === null ? 0 : Math.max(0, Math.min(1, 1 - inM / 120));
+          cueBar.style.width = (frac * 100).toFixed(0) + "%";
+          cueDist.textContent = inM === null ? "—" : ("in " + Math.round(inM) + " m");
+        } else {
+          cueDot.style.background = "#5d646e";
+          cueTxt.textContent = "—";
+          cueBar.style.width = "0%";
+          cueDist.textContent = "—";
+        }
+        return true;
+      }
+      return false;  // idle
+    }
+
+    function handleMessage(data) {
+      try {
+        const payload = JSON.parse(data);
+        if (window.__applyCardBgAlpha) window.__applyCardBgAlpha(payload.card_bg_alpha);
+        const active = applyTE(payload.track_engineer);
+        // Nur sichtbar, wenn der Engineer im Record- oder Play-Modus ist
+        document.body.style.visibility = active ? 'visible' : 'hidden';
+      } catch(e) {}
+    }
+
+    window.setVisibilityMode = function(_m) {};  // Engineer-Overlay folgt dem Modus, nicht Race/Replay
+
+    function connect() {
+      if (socket && socket.readyState === WebSocket.OPEN) return;
+      try { socket = new WebSocket(WS_URL); } catch(e) { scheduleReconnect(); return; }
+      socket.onopen    = () => {};
+      socket.onmessage = (e) => handleMessage(e.data);
+      socket.onclose   = () => scheduleReconnect();
+      socket.onerror   = () => {};
+    }
+    function scheduleReconnect() {
+      if (reconnectTimer) return;
+      reconnectTimer = setTimeout(() => { reconnectTimer = null; connect(); }, 1500);
+    }
+
+    if (wrapper && resizer) {
+      resizer.addEventListener("mousedown", (e) => {
+        isResizing = true;
+        resizeStartX = e.clientX;
+        resizeStartScale = scale;
+        resizeBaseWidth = wrapper.getBoundingClientRect().width / scale;
+        document.addEventListener("mousemove", onMove);
+        document.addEventListener("mouseup", stopResize);
+        e.preventDefault(); e.stopPropagation();
+      });
+    }
+    function onMove(e) {
+      if (!isResizing || !resizeBaseWidth) return;
+      let s = Math.max(0.4, Math.min(3, resizeStartScale + (e.clientX - resizeStartX) / resizeBaseWidth));
+      scale = s;
+      wrapper.style.transform = `scale(${s})`;
+      persist.setScale(s);
+    }
+    function stopResize() {
+      if (!isResizing) return;
+      isResizing = false;
+      persist.saveScale(scale);
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", stopResize);
+    }
+
+    connect();
+  </script>
+</body>
+</html>

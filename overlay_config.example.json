@@ -1,0 +1,6 @@
+{
+  "server": {
+    "http_port": 6912,
+    "update_hz": 30
+  }
+}

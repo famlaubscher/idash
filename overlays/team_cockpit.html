@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>iDash · Team Driving</title>
+<style>
+  :root{--bg:#0b0d11;--bg2:#14171d;--bg3:#1e242e;--border:#272e39;--text:#eef1f5;--text-dim:#98a1ad;
+    --accent:#e0623f;--green:#37d08a;--yellow:#f0b429;--font:"Inter Tight","Segoe UI",system-ui,-apple-system,sans-serif;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:transparent;color:var(--text);font-family:var(--font);font-size:13px;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+  .wrap{width:100%;flex:1;min-height:0;display:flex;flex-direction:column}
+
+  /* Kopf (Zurück + Breadcrumb) — nur in den Detailebenen sichtbar */
+  .tc-head{display:flex;align-items:center;padding:2px 2px 12px;flex-shrink:0}
+  .tc-head>*+*{margin-left:12px}
+  .back{background:var(--bg2);border:1px solid var(--border);color:var(--text-dim);border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+  .back:hover{color:var(--text);border-color:var(--accent)}
+  .crumb{font-size:12px;font-weight:700;color:var(--text-dim);letter-spacing:.05em;text-transform:uppercase}
+
+  #content{flex:1;min-height:0;overflow-y:auto}
+  .ins-lead{padding:6px 2px;font-size:12px;color:var(--text-dim);line-height:1.5}
+
+  /* === exakt die Insights-Cards === */
+  .ins-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:12px;padding:2px 2px 20px}
+  .ins-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px 15px;cursor:pointer;transition:.12s;text-align:left;color:var(--text);font-family:inherit;position:relative;overflow:hidden}
+  .ins-x{position:absolute;top:7px;right:8px;width:22px;height:22px;line-height:20px;text-align:center;border-radius:6px;color:var(--text-dim);font-size:17px;z-index:3;opacity:0;transition:.12s;cursor:pointer}
+  .ins-card:hover .ins-x{opacity:.75}
+  .ins-x:hover{opacity:1!important;background:rgba(224,98,63,.18);color:#e0623f}
+  .ins-flag{position:absolute;inset:0;opacity:.3;z-index:0;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000);mask-image:linear-gradient(90deg,transparent,#000)}
+  .ins-car,.ins-track{padding-right:70px}
+  .ins-car,.ins-track,.ins-meta{position:relative;z-index:1}
+  .ins-card:hover{border-color:var(--accent);background:#1a1f27;box-shadow:0 8px 22px -12px rgba(0,0,0,.7);transform:translateY(-1px)}
+  .ins-card.live{border-color:rgba(55,208,138,.5)}
+  .ins-car{font-size:15px;font-weight:700;color:var(--text);margin-bottom:3px;letter-spacing:-.01em;display:flex;align-items:center}
+  .ins-track{font-size:12px;color:var(--text-dim)}
+  .ins-meta{margin-top:12px;display:flex;align-items:center;font-size:11px;color:var(--text-dim)}
+  .ins-meta>*+*{margin-left:8px}   /* statt flex-gap (Chromium-83-App) */
+  .ins-badge{background:var(--bg3);border-radius:20px;padding:2px 9px;font-weight:600;color:var(--text)}
+  .ins-go{margin-left:auto;color:var(--accent);font-weight:700}
+  .tc-live{margin-left:9px;background:var(--green);color:#08130d;border-radius:9px;padding:1px 9px;font-size:9px;font-weight:800;letter-spacing:.08em;flex:0 0 auto}
+
+  /* Fahrer-Tabelle (Detailebene) */
+  .tc-tbl{width:100%;border-collapse:separate;border-spacing:0;background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden;font-size:12px}
+  .tc-tbl th{background:var(--bg3);color:var(--text-dim);font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding:9px 10px;text-align:center;white-space:nowrap}
+  .tc-tbl th:first-child,.tc-tbl td:first-child{text-align:left}
+  .tc-tbl td{padding:9px 10px;text-align:center;border-top:1px solid var(--border);white-space:nowrap;color:var(--text)}
+  .tc-tbl tr.cur td{font-weight:700;background:rgba(55,208,138,.06)}
+  .tc-dot{color:var(--green);margin-right:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tc-head" id="head" style="display:none">
+    <button class="back" id="back">‹ Zurück</button>
+    <div class="crumb" id="crumb"></div>
+  </div>
+  <div id="content"></div>
+</div>
+<script>
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+  const COUNTRY={"Spa-Francorchamps":"be","Monza":"it","Nürburgring GP":"de","Zandvoort":"nl"};
+  const FLAG={
+    be:'linear-gradient(90deg,#000 0 33.33%,#FAE042 33.33% 66.66%,#ED2939 66.66%)',
+    it:'linear-gradient(90deg,#009246 0 33.33%,#fff 33.33% 66.66%,#CE2B37 66.66%)',
+    de:'linear-gradient(180deg,#000 0 33.33%,#DD0000 33.33% 66.66%,#FFCE00 66.66%)',
+    nl:'linear-gradient(180deg,#AE1C28 0 33.33%,#fff 33.33% 66.66%,#21468B 66.66%)',
+  };
+  function flagBg(track){return FLAG[COUNTRY[track]]||'';}
+  function relDate(mt){const d=new Date((mt||0)*1000),now=new Date(),day=86400000;
+    const dd=new Date(d.getFullYear(),d.getMonth(),d.getDate()),nn=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    const diff=Math.round((nn-dd)/day),hm=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+    if(diff<=0)return 'heute '+hm;if(diff===1)return 'gestern';if(diff<7)return 'vor '+diff+' Tagen';return d.toLocaleDateString('de-DE');}
+  function dmy(mt){if(!mt)return '—';const d=new Date(mt*1000);return ('0'+d.getDate()).slice(-2)+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+d.getFullYear();}
+  function lap(s){s=Number(s);if(!s||s<=0)return '—';return Math.floor(s/60)+':'+(s%60).toFixed(3).padStart(6,'0');}
+
+  const content=document.getElementById('content'),head=document.getElementById('head'),crumb=document.getElementById('crumb');
+  let DATA={teams:{},active:null}, view='teams', curTeam=null, curRace=null, lastJSON='';
+
+  async function load(auto){
+    let d;try{d=await fetch('/api/team_history').then(r=>r.json());}catch(e){return;}
+    const j=JSON.stringify(d);
+    if(auto && j===lastJSON)return;   // nichts Neues -> kein Flackern
+    lastJSON=j;DATA=d||{teams:{},active:null};render();
+  }
+
+  function activeIds(){const a=DATA.active||{};return {t:a.team_id!=null?String(a.team_id):null,r:a.sub_session!=null?String(a.sub_session):null};}
+
+  function render(){
+    const teams=DATA.teams||{},act=activeIds();
+    // Ebene auf gueltigen Zustand korrigieren (z.B. nach Löschen)
+    if(view!=='teams' && !teams[curTeam]){view='teams';}
+    if(view==='race' && !((teams[curTeam]||{}).races||{})[curRace]){view='races';}
+
+    if(view==='teams'){
+      head.style.display='none';content.innerHTML='';
+      const keys=Object.keys(teams).sort((a,b)=>(teams[b].last_seen||0)-(teams[a].last_seen||0));
+      if(!keys.length){content.innerHTML='<div class="ins-lead">Noch keine Team-Rennen aufgezeichnet. Sobald du in einem iRacing-Team-Event ein Rennen fährst, erscheint das Team hier automatisch.</div>';return;}
+      const grid=document.createElement('div');grid.className='ins-grid';
+      for(const tk of keys){const t=teams[tk],races=t.races||{};
+        const nRaces=Object.keys(races).length;
+        let laps=0;for(const rk in races){const dr=races[rk].drivers||{};for(const u in dr)laps+=dr[u].laps||0;}
+        const live=tk===act.t;
+        const b=document.createElement('button');b.className='ins-card'+(live?' live':'');
+        b.innerHTML=`<div class="ins-car">${esc(t.name||('Team '+tk))}${live?'<span class="tc-live">● AKTIV</span>':''}</div>`+
+          `<div class="ins-track">${nRaces} Rennen · ${laps} Runden</div>`+
+          `<div class="ins-meta"><span class="ins-badge">${nRaces} Rennen</span><span>zuletzt ${esc(relDate(t.last_seen))}</span><span class="ins-go">Öffnen →</span></div>`+
+          `<span class="ins-x" title="Team entfernen">×</span>`;
+        b.addEventListener('click',()=>{curTeam=tk;view='races';render();});
+        b.querySelector('.ins-x').addEventListener('click',e=>{e.stopPropagation();delTeam(tk);});
+        grid.appendChild(b);}
+      content.appendChild(grid);return;
+    }
+
+    if(view==='races'){
+      const t=teams[curTeam],races=t.races||{};
+      head.style.display='flex';crumb.textContent=(t.name||'?');content.innerHTML='';
+      const keys=Object.keys(races).sort((a,b)=>(races[b].started||0)-(races[a].started||0));
+      if(!keys.length){content.innerHTML='<div class="ins-lead">Keine Rennen für dieses Team.</div>';return;}
+      const grid=document.createElement('div');grid.className='ins-grid';
+      for(const rk of keys){const r=races[rk],dr=r.drivers||{};
+        const nd=Object.keys(dr).length;let laps=0;for(const u in dr)laps+=dr[u].laps||0;
+        const live=curTeam===act.t && rk===act.r;
+        const fb=flagBg(r.track);
+        const b=document.createElement('button');b.className='ins-card'+(live?' live':'');
+        b.innerHTML=(fb?`<div class="ins-flag" style="background:${fb}"></div>`:'')+
+          `<div class="ins-car">${esc(r.name||r.track||('Rennen '+rk))}${live?'<span class="tc-live">● AKTIV</span>':''}</div>`+
+          `<div class="ins-track">${esc(r.track||'—')} · ${dmy(r.started)}</div>`+
+          `<div class="ins-meta"><span class="ins-badge">${laps} Runden</span><span>${nd} Fahrer</span><span class="ins-go">Öffnen →</span></div>`+
+          `<span class="ins-x" title="Rennen entfernen">×</span>`;
+        b.addEventListener('click',()=>{curRace=rk;view='race';render();});
+        b.querySelector('.ins-x').addEventListener('click',e=>{e.stopPropagation();delRace(curTeam,rk);});
+        grid.appendChild(b);}
+      content.appendChild(grid);return;
+    }
+
+    // Ebene 3: Fahrer-Tabelle
+    const t=teams[curTeam],r=(t.races||{})[curRace],dr=(r.drivers||{});
+    head.style.display='flex';crumb.textContent=(t.name||'?')+'  ›  '+(r.name||r.track||'Rennen');
+    const cur=r.current_driver;
+    const rows=Object.keys(dr).sort((a,b)=>(dr[b].laps||0)-(dr[a].laps||0));
+    let html='<table class="tc-tbl"><thead><tr>'+
+      ['Fahrer','Rd','Ø Lap','Beste','Ø letzte 5','Ø Fuel','Deg','Inc'].map(h=>`<th>${h}</th>`).join('')+'</tr></thead><tbody>';
+    for(const uid of rows){const d=dr[uid],laps=d.laps||0;
+      const avg=laps?d.sum_lap/laps:null;const l5=d.last5||[];const avg5=l5.length?l5.reduce((s,x)=>s+x,0)/l5.length:null;
+      const deg=d.tire_deg||{};const vals=Object.values(deg);const worst=vals.length?Math.max(...vals):null;
+      const fuel=d.fuel_per_lap;
+      html+=`<tr class="${uid===cur?'cur':''}">`+
+        `<td>${uid===cur?'<span class="tc-dot">●</span>':''}${esc(d.name||'?')}</td>`+
+        `<td>${laps}</td><td>${lap(avg)}</td><td>${lap(d.best_lap)}</td><td>${lap(avg5)}</td>`+
+        `<td>${fuel?fuel.toFixed(2)+' L':'—'}</td><td>${worst?('−'+worst.toFixed(1)+' pp'):'—'}</td>`+
+        `<td>${d.incidents!=null?d.incidents:'—'}</td></tr>`;
+    }
+    html+='</tbody></table>';content.innerHTML=html;
+  }
+
+  async function post(body){try{return await fetch('/api/team_delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json());}catch(e){return null;}}
+  async function delTeam(tk){const t=(DATA.teams||{})[tk]||{};const n=Object.keys(t.races||{}).length;
+    if(!confirm('Team aus dem Team-Cockpit entfernen: '+(t.name||('Team '+tk))+' ('+n+' Rennen)?'))return;
+    await post({team_id:t.team_id!=null?t.team_id:tk});lastJSON='';load();}
+  async function delRace(tk,rk){const t=(DATA.teams||{})[tk]||{};const r=(t.races||{})[rk]||{};
+    if(!confirm('Rennen aus dem Team-Cockpit entfernen: '+(r.name||r.track||('Rennen '+rk))+'?'))return;
+    await post({team_id:t.team_id!=null?t.team_id:tk, sub:r.sub_session!=null?r.sub_session:rk});lastJSON='';load();}
+
+  document.getElementById('back').addEventListener('click',()=>{view=(view==='race')?'races':'teams';render();});
+  load();
+  setInterval(()=>load(true),4000);   // live: AKTIV + Werte aktuell halten (flackerfrei)
+</script>
+</body>
+</html>

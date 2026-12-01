@@ -1,0 +1,14 @@
+# iDash — Python-Pakete
+#
+# Stand: die Versionen, mit denen iDash entwickelt und gefahren wird.
+PyQt5==5.15.11
+PyQtWebEngine==5.15.7
+pyirsdk==1.3.5
+PyYAML==6.0.3
+websockets==15.0.1
+
+# Nur fuer den Performance-Monitor (app/perf_monitor.py)
+psutil==7.2.2
+nvidia-ml-py==13.610.43   # GPU-Werte ueber NVML; ohne NVIDIA-Karte entbehrlich
+
+# Nur fuer den EXE-Build (build_all.bat):  pip install pyinstaller
