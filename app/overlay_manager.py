@@ -67,7 +67,17 @@ TEAM_HISTORY_PATH = os.path.join(os.path.dirname(LAYOUT_PATH), "team_history.jso
 # overlay_manager nicht importieren kann (zoege PyQt hoch).
 from overlay_defs import (COLUMN_DEFS, HF_DEFAULTS, CLOCK_MODE_KEYS,  # noqa: F401
                          columns_for, column_order_for,
-                         THEMES, ACCENT_PRESETS, theme_for, accent_for)
+                         THEMES, ACCENT_PRESETS, DEFAULT_ACCENT, theme_for, accent_for)
+
+# Die gewaehlte Akzentfarbe (Manager-Einstellung "Akzent"). Faerbt nicht nur die
+# Overlays, sondern auch den Manager selbst: Wortmarke, aktive Reiter, gewaehlte
+# Zeile, Kacheln. Gesetzt beim Start und in _set_accent.
+ACTIVE_ACCENT = DEFAULT_ACCENT
+
+
+def _accent_rgb():
+    h = ACTIVE_ACCENT.lstrip("#")
+    return f"{int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)}"
 
 # Frei konfigurierbare Header-/Footer-Felder (Scalar-Werte). Keys müssen mit
 # dem FIELD_REGISTRY im Overlay (relative.html) übereinstimmen.
@@ -298,14 +308,14 @@ def _build_qss(t):
 QWidget {{
     background: transparent;
     color: {t['t1']};
-    font-family: "Inter Tight", "Segoe UI", Arial, sans-serif;
+    font-family: Bahnschrift, "Inter Tight", "Segoe UI", Arial, sans-serif;
     font-size: 10pt;
 }}
 
 /* ── Window ── */
 QFrame#RootPanel {{
     background: {t['bg']};
-    border-radius: 16px;
+    border-radius: 0;
     border: 1px solid {t['border2']};
 }}
 
@@ -319,8 +329,8 @@ QFrame#TopStripe {{
         stop:0.88 rgba({o_rgb},0.95),
         stop:1    rgba({o_rgb},0.0));
     border: none;
-    border-top-left-radius: 15px;
-    border-top-right-radius: 15px;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
 }}
 
 /* ── Header ── */
@@ -337,10 +347,10 @@ QLabel#AppSub {{
 QFrame#NavTabs {{
     background: {t['panel2']};
     border: 1px solid {t['border']};
-    border-radius: 11px;
+    border-radius: 0;
 }}
 QPushButton#NavTab {{
-    background: transparent; border: none; border-radius: 8px;
+    background: transparent; border: none; border-radius: 0;
     padding: 5px 14px; font-size: 10pt; font-weight: 600;
     color: {t['t2']};
 }}
@@ -353,23 +363,23 @@ QPushButton#NavTab[active=true] {{
 /* Window controls */
 QPushButton#BtnClose, QPushButton#BtnMaximize {{
     background: {t['panel2']}; border: 1px solid {t['border']};
-    border-radius: 11px; color: {t['t3']}; font-size: 10px;
+    border-radius: 0; color: {t['t3']}; font-size: 10px;
     min-width:22px; max-width:22px; min-height:22px; max-height:22px; padding:0;
 }}
 QPushButton#BtnMaximize:hover {{ background: rgba(79,151,214,0.15); border-color: {t['blue']}; color: {t['blue']}; }}
-QPushButton#BtnClose:hover    {{ background: rgba(224,98,63,0.15);  border-color: {t['accent']}; color: {t['accent']}; }}
+QPushButton#BtnClose:hover    {{ background: rgba({o_rgb},0.15);  border-color: {t['accent']}; color: {t['accent']}; }}
 
 /* Theme toggle */
 QPushButton#ThemeBtn {{
     background: {t['panel2']}; border: 1px solid {t['border']};
-    border-radius: 9px; color: {t['t3']}; font-size: 11px;
+    border-radius: 0; color: {t['t3']}; font-size: 11px;
     min-width:30px; max-width:30px; min-height:28px; max-height:28px; padding:0;
 }}
 QPushButton#ThemeBtn:hover  {{ color: {t['t1']}; border-color: {t['border2']}; }}
 QPushButton#ThemeBtn[active=true] {{ background: {t['raise']}; color: {t['t1']}; }}
 QComboBox#LangCombo {{
     background: {t['panel2']}; border: 1px solid {t['border']};
-    border-radius: 9px; color: {t['t1']}; font-size: 9.5pt; font-weight: 600;
+    border-radius: 0; color: {t['t1']}; font-size: 9.5pt; font-weight: 600;
     padding: 2px 10px; min-width: 92px;
 }}
 QComboBox#LangCombo:hover {{ border-color: {t['border2']}; }}
@@ -392,7 +402,7 @@ QLabel#LeftHeader {{
 QLabel#LiveBadge {{
     background: rgba(47,208,127,0.14);
     color: {t['green']};
-    border-radius: 10px;
+    border-radius: 0;
     font-size: 8pt; font-weight: 700;
     padding: 2px 8px;
 }}
@@ -401,10 +411,10 @@ QLabel#LiveBadge {{
 QFrame#FilterTabs {{
     background: {t['panel2']};
     border: 1px solid {t['border']};
-    border-radius: 9px;
+    border-radius: 0;
 }}
 QPushButton#FilterBtn {{
-    background: transparent; border: none; border-radius: 6px;
+    background: transparent; border: none; border-radius: 0;
     padding: 4px 12px; font-size: 9pt; font-weight: 600;
     color: {t['t2']};
 }}
@@ -418,17 +428,17 @@ QPushButton#FilterBtn[active=true] {{
 QFrame#SegTabs {{
     background: {t['panel2']};
     border: 1px solid {t['border']};
-    border-radius: 9px;
+    border-radius: 0;
 }}
 QPushButton#SegBtn {{
-    background: transparent; border: none; border-radius: 6px;
+    background: transparent; border: none; border-radius: 0;
     padding: 3px 10px; font-size: 8.5pt; font-weight: 600;
     color: {t['t2']};
 }}
 QPushButton#SegBtn:hover {{ color: {t['t1']}; }}
 QPushButton#SegBtn[active=true] {{ background: {t['raise']}; color: {t['t1']}; }}
 QPushButton#AccentMore {{
-    background: {t['panel2']}; border: 1px solid {t['border']}; border-radius: 5px;
+    background: {t['panel2']}; border: 1px solid {t['border']}; border-radius: 0;
     color: {t['t2']}; font-size: 8pt; font-weight: 700;
     min-width: 20px; max-width: 20px; min-height: 18px; max-height: 18px; padding: 0;
 }}
@@ -437,12 +447,12 @@ QPushButton#AccentMore:hover {{ color: {t['t1']}; border-color: {t['border2']}; 
 /* Overlay rows */
 QFrame#OverlayRow {{
     background: transparent;
-    border: none; border-radius: 11px;
+    border: none; border-radius: 0;
 }}
 QFrame#OverlayRow:hover {{ background: {t['panel2']}; }}
 QFrame#OverlayRow[selected=true] {{
-    background: rgba(224,98,63,0.17);
-    border: 1px solid rgba(224,98,63,0.48);
+    background: rgba({o_rgb},0.17);
+    border: 1px solid rgba({o_rgb},0.48);
 }}
 QLabel#OverlayName {{
     font-size: 10pt; font-weight: 700;
@@ -480,7 +490,7 @@ QFrame#CenterHeader {{
 QLabel#CenterTitle  {{ font-size: 13pt; font-weight: 800; color: {t['t1']}; }}
 QLabel#CenterBadge  {{
     font-size: 8pt; font-weight: 700;
-    border-radius: 10px; padding: 2px 9px;
+    border-radius: 0; padding: 2px 9px;
 }}
 
 /* Team Driving: die Seite traegt nur noch das Team-Cockpit. */
@@ -499,7 +509,7 @@ QHeaderView::section {{
 QFrame#StageToolbar {{ background: transparent; border: none; }}
 QPushButton#EditLayoutBtn {{
     background: {t['accent']};
-    border: none; border-radius: 10px;
+    border: none; border-radius: 0;
     color: #FFFFFF; font-size: 9pt; font-weight: 700;
     padding: 0 14px; min-height: 32px;
 }}
@@ -525,7 +535,7 @@ QScrollBar:vertical {{
 QScrollBar::handle:vertical {{
     background: {t['border2']};
     min-height: 28px;
-    border-radius: 4px;
+    border-radius: 0;
 }}
 QScrollBar::handle:vertical:hover {{ background: {t['t3']}; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
@@ -542,7 +552,7 @@ QScrollBar:horizontal {{
 QScrollBar::handle:horizontal {{
     background: {t['border2']};
     min-width: 28px;
-    border-radius: 4px;
+    border-radius: 0;
 }}
 QScrollBar::handle:horizontal:hover {{ background: {t['t3']}; }}
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
@@ -554,7 +564,7 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{ background: 
 QFrame#ConfigCard {{
     background: {t['raise']};
     border: 1px solid {t['border2']};
-    border-radius: 12px;
+    border-radius: 0;
 }}
 QLabel#CardLabel {{
     font-size: 8.5pt; font-weight: 800;
@@ -566,7 +576,7 @@ QLabel#RightRowLabel {{ font-size: 9.5pt; color: {t['t2']}; }}
 QLineEdit#ObsUrlField {{
     background: {t['panel2']};
     border: 1px solid {t['border']};
-    border-radius: 9px;
+    border-radius: 0;
     color: {t['t1']};
     font-family: "JetBrains Mono", "Consolas", monospace;
     font-size: 9pt;
@@ -576,7 +586,7 @@ QLineEdit#ObsUrlField {{
 QLineEdit#ObsUrlField:focus {{ border-color: {t['blue']}; }}
 QPushButton#BtnCopyUrl {{
     background: {t['panel2']}; border: 1px solid {t['border']};
-    border-radius: 9px; color: {t['t2']};
+    border-radius: 0; color: {t['t2']};
     font-size: 8.5pt; font-weight: 700;
     padding: 5px 12px; min-height: 22px;
 }}
@@ -586,7 +596,7 @@ QPushButton#BtnCopyUrl:hover {{ border-color: {t['blue']}; color: {t['blue']}; }
 QPushButton#ColChip {{
     background: {t['panel2']};
     border: 1px solid {t['border']};
-    border-radius: 9px;
+    border-radius: 0;
     color: {t['t2']};
     font-size: 8.5pt; font-weight: 700;
     padding: 5px 10px; min-height: 22px;
@@ -601,7 +611,7 @@ QPushButton#ColChip:checked {{
 /* Move buttons */
 QPushButton#MoveBtn {{
     background: {t['panel2']}; border: 1px solid {t['border']};
-    border-radius: 3px; color: {t['t3']}; font-size: 8px;
+    border-radius: 0; color: {t['t3']}; font-size: 8px;
     min-width:16px; max-width:16px; min-height:14px; max-height:14px; padding:0;
 }}
 QPushButton#MoveBtn:hover    {{ color: {t['t2']}; border-color: {t['border2']}; }}
@@ -612,7 +622,7 @@ QListWidget#ColList {{ background: transparent; border: none; outline: none; }}
 QListWidget#ColList::item {{
     background: {t['panel2']};
     border: 1px solid {t['border']};
-    border-radius: 9px;
+    border-radius: 0;
     color: {t['t2']};
     font-size: 8.5pt; font-weight: 700;
     padding: 6px 8px; margin: 2px 0;
@@ -629,26 +639,26 @@ QListWidget#ColList::indicator {{ width: 14px; height: 14px; }}
 QFrame#RightFooter {{ border-top: 1px solid {t['border']}; background: transparent; }}
 QPushButton#BtnReset {{
     background: {t['panel']}; border: 1px solid {t['border2']};
-    border-radius: 11px; color: {t['t2']};
+    border-radius: 0; color: {t['t2']};
     font-size: 9.5pt; min-height: 38px;
 }}
 QPushButton#BtnReset:hover {{ color: {t['t1']}; border-color: {t['t2']}; }}
 QPushButton#BtnSave {{
     background: {t['accent']}; border: none;
-    border-radius: 11px; color: #FFFFFF;
+    border-radius: 0; color: #FFFFFF;
     font-size: 9.5pt; font-weight: 800; min-height: 38px;
 }}
-QPushButton#BtnSave:hover {{ background: #c44f2e; }}
+QPushButton#BtnSave:hover {{ background: {t['accent']}; }}
 
 /* Sliders */
 QSlider::groove:horizontal {{
-    height: 5px; background: {t['border2']}; border-radius: 3px; border: none;
+    height: 5px; background: {t['border2']}; border-radius: 0; border: none;
 }}
-QSlider::sub-page:horizontal {{ background: {t['blue']}; border-radius: 3px; }}
-QSlider::add-page:horizontal  {{ background: {t['border2']}; border-radius: 3px; }}
+QSlider::sub-page:horizontal {{ background: {t['blue']}; border-radius: 0; }}
+QSlider::add-page:horizontal  {{ background: {t['border2']}; border-radius: 0; }}
 QSlider::handle:horizontal {{
     background: {t['raise']}; border: 2px solid {t['blue']};
-    width: 14px; margin: -5px 0; border-radius: 7px;
+    width: 14px; margin: -5px 0; border-radius: 2px;
 }}
 
 /* Radio */
@@ -673,7 +683,7 @@ QLabel#StatusBarVer   {{ font-size: 8pt; color: {t['t3']}; font-family: "Courier
 /* Topbar: Zahnrad-Menue */
 QPushButton#TopIconBtn {{
     background: {t['panel2']}; border: 1px solid {t['border']};
-    border-radius: 9px; color: {t['t2']}; font-size: 13px;
+    border-radius: 0; color: {t['t2']}; font-size: 13px;
     min-width:32px; max-width:32px; min-height:28px; max-height:28px; padding:0;
 }}
 QPushButton#TopIconBtn:hover {{ color: {t['t1']}; border-color: {t['border2']}; }}
@@ -691,7 +701,7 @@ QLabel#SecLabel {{ font-size: 8pt; font-weight: 700; letter-spacing: 1px;
     color: {t['t3']}; padding: 10px 16px 4px; }}
 QPushButton#ToolIcon {{
     background: {t['panel2']}; border: 1px solid {t['border']};
-    border-radius: 10px; color: {t['t2']}; font-size: 8pt; font-weight: 600;
+    border-radius: 0; color: {t['t2']}; font-size: 8pt; font-weight: 600;
     min-height: 48px; padding: 4px;
 }}
 QPushButton#ToolIcon:hover {{ color: {t['t1']}; border-color: {t['border2']}; }}
@@ -746,11 +756,11 @@ class ToggleSwitch(QAbstractButton):
         else:
             track = QColor("#2c323b")
         p.setBrush(QBrush(track))
-        p.drawRoundedRect(QRectF(0, 3, 36, 14), 7, 7)
+        p.drawRoundedRect(QRectF(0, 3, 36, 14), 3, 3)
         knob_x = 20.0 if on else 2.0
         p.setBrush(QBrush(QColor(255, 255, 255)))
         p.setPen(QPen(QColor(0, 0, 0, 30), 0.5))
-        p.drawEllipse(QRectF(knob_x, 1, 16, 16))
+        p.drawRoundedRect(QRectF(knob_x, 1, 16, 16), 3, 3)
 
     def sizeHint(self):
         return QSize(36, 20)
@@ -805,20 +815,20 @@ class CodeTile(QLabel):
 
     def _fg(self):
         if self._selected:
-            return "#e0623f"
+            return ACTIVE_ACCENT
         if self._on:
             return self._accent      # eingeschaltet -> Farbe des Overlays
         return "#6b727d"
 
     def _refresh(self):
         if self._selected:
-            bg = "rgba(224,98,63,0.16)"; bdr = "rgba(224,98,63,0.42)"
+            bg = f"rgba({_accent_rgb()},0.16)"; bdr = f"rgba({_accent_rgb()},0.42)"
         elif self._on:
             r, g, b = self._rgb(self._accent)
             bg = f"rgba({r},{g},{b},0.26)"; bdr = f"rgba({r},{g},{b},0.75)"
         else:
             bg = "#1a1f27"; bdr = "#222833"
-        base = f"background:{bg}; border:1px solid {bdr}; border-radius:10px;"
+        base = f"background:{bg}; border:1px solid {bdr}; border-radius:2px;"
         if self._icon:
             self.setStyleSheet(base)
             self.setPixmap(self._render_icon(self._fg()))
@@ -1178,7 +1188,10 @@ class OverlayManager(QWidget):
         if isinstance(saved_opacity, (int, float)):
             self.current_opacity = max(0.0, min(float(saved_opacity), 1.0))
 
+        global ACTIVE_ACCENT
+        ACTIVE_ACCENT = accent_for(self.layout_state)
         self._build_ui()
+        self._apply_theme()   # QSS mit dem gespeicherten Akzent neu aufbauen
         QTimer.singleShot(300, self._restore_visible_overlays)
         # Updates: erst Reste eines eingespielten Updates wegraeumen, dann still
         # nach einer neuen Version sehen — beides nach dem Hochfahren, damit der
@@ -1198,7 +1211,8 @@ class OverlayManager(QWidget):
     # ── Theme ─────────────────────────────────────────────────
 
     def _tokens(self):
-        return TOKENS_DARK if self._dark_theme else TOKENS_LIGHT
+        base = TOKENS_DARK if self._dark_theme else TOKENS_LIGHT
+        return dict(base, accent=ACTIVE_ACCENT)
 
     def _style_wordmark(self):
         """Wortmarke aus den Theme-Tokens einfaerben: 'i' im Akzent (= das heisse
@@ -2970,13 +2984,14 @@ class OverlayManager(QWidget):
         if is_visible:
             self._center_badge_lbl.setText(tr("aktiv"))
             self._center_badge_lbl.setStyleSheet(
-                f"font-size:8pt;font-weight:700;border-radius:10px;padding:2px 9px;"
-                f"background:rgba(224,98,63,0.16);border:1px solid rgba(224,98,63,0.30);color:{t['accent']};"
+                f"font-size:8pt;font-weight:700;border-radius:0;padding:2px 9px;"
+                f"background:rgba({_accent_rgb()},0.16);"
+                f"border:1px solid rgba({_accent_rgb()},0.30);color:{t['accent']};"
             )
         else:
             self._center_badge_lbl.setText(tr("inaktiv"))
             self._center_badge_lbl.setStyleSheet(
-                f"font-size:8pt;font-weight:700;border-radius:10px;padding:2px 9px;"
+                f"font-size:8pt;font-weight:700;border-radius:0;padding:2px 9px;"
                 f"background:{t['panel2']};border:1px solid {t['border']};color:{t['t3']};"
             )
 
@@ -3886,10 +3901,13 @@ class OverlayManager(QWidget):
         self._push_theme()
 
     def _set_accent(self, color):
+        global ACTIVE_ACCENT
         self.layout_state["ui_accent"] = color
         self.layout_state["ui_accent"] = accent_for(self.layout_state)   # prueft den Wert
+        ACTIVE_ACCENT = self.layout_state["ui_accent"]
         self._save_layout_state()
         self._refresh_theme_controls()
+        self._apply_theme()       # Manager-Chrome (QSS, Wortmarke, Kacheln) umfaerben
         self._push_theme()
 
     def _pick_accent(self):
