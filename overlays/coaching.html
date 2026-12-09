@@ -71,6 +71,8 @@
     }
     .te-wrapper.edit-mode .te-resizer { display: block; }
   </style>
+  <link rel="stylesheet" href="theme-broadcast.css">
+  <script src="theme.js"></script>
 </head>
 <body>
   <div id="te-wrapper" class="te-wrapper">
@@ -267,6 +269,7 @@
       try {
         const payload = JSON.parse(data);
         if (window.__applyCardBgAlpha) window.__applyCardBgAlpha(payload.card_bg_alpha);
+        if (window.idashTheme) window.idashTheme.apply(payload.ui && payload.ui.coaching);
         const active = applyTE(payload.track_engineer);
         // Nur sichtbar, wenn der Engineer im Record- oder Play-Modus ist
         document.body.style.visibility = active ? 'visible' : 'hidden';

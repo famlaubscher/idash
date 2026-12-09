@@ -93,6 +93,8 @@
     }
     .wind-wrapper.edit-mode .wind-resizer { display: block; }
   </style>
+  <link rel="stylesheet" href="theme-broadcast.css">
+  <script src="theme.js"></script>
 </head>
 <body>
   <div id="wind-wrapper" class="wind-wrapper">
@@ -292,6 +294,7 @@
         const payload = JSON.parse(data);
         document.body.style.visibility = _shouldShow(payload.connected, payload.is_replay) ? 'visible' : 'hidden';
         if (window.__applyCardBgAlpha) window.__applyCardBgAlpha(payload.card_bg_alpha);
+        if (window.idashTheme) window.idashTheme.apply(payload.ui && payload.ui.wind);
         applyWind(payload);
         applyEnv(payload);
       } catch(e) {}

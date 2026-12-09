@@ -264,6 +264,8 @@
       color: var(--text-dim);
     }
   </style>
+  <link rel="stylesheet" href="theme-broadcast.css">
+  <script src="theme.js"></script>
 </head>
 <body>
   <div id="standings-wrapper" class="standings-wrapper">
@@ -675,6 +677,7 @@
       const sig = JSON.stringify(u);
       if (sig === _uiSig) return;
       _uiSig = sig;
+      if (window.idashTheme) window.idashTheme.apply(u);   // Design + Akzentfarbe
       if (u.columns          && window.setColumns)          window.setColumns(u.columns);
       if (u.col_order        && window.setColumnOrder)      window.setColumnOrder(u.col_order);
       if (u.standings_window && window.setStandingsWindow)  window.setStandingsWindow(u.standings_window);

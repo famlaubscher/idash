@@ -46,8 +46,10 @@
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   }
 
+  var _theme = null, _accent = null;   // zuletzt angewandt — unveraendert = nichts tun
   function setTheme(name) {
-    if (!THEMES[name]) return;
+    if (!THEMES[name] || name === _theme) return;
+    _theme = name;
     if (name === "classic") root.removeAttribute("data-theme");
     else root.setAttribute("data-theme", name);
     store(KEY_THEME, name);
@@ -57,6 +59,8 @@
     var rgb = parseHex(color);
     if (!rgb) return;
     var hex = "#" + rgb.map(function (v) { return ("0" + v.toString(16)).slice(-2); }).join("");
+    if (hex === _accent) return;
+    _accent = hex;
     root.style.setProperty("--accent", hex);
     root.style.setProperty("--accent-rgb", rgb.join(","));
     // Dunkle Schrift auf hellen Farben, helle auf dunklen.

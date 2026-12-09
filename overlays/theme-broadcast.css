@@ -134,3 +134,144 @@ html[data-theme="broadcast"] .lic-badge { border-radius: 0; height: 18px; paddin
 html[data-theme="broadcast"] .brand-logo { border-radius: 0; }
 html[data-theme="broadcast"] .wet-box { border-radius: 0; }
 html[data-theme="broadcast"] .relative-root .empty-row td { color: var(--bc-dim); }
+
+/* ═════════════════════════════ Standings ════════════════════════════ */
+
+html[data-theme="broadcast"] .standings-wrapper {
+  border-radius: 0;
+  background: rgba(var(--bc-panel-rgb), var(--card-bg-alpha, 0.8));
+  color: var(--bc-text);
+}
+
+/* Session-Kopf = Akzentbalken (Zeile 1), darunter Klassen/Autos abgesetzt */
+html[data-theme="broadcast"] .session-bar {
+  padding: 0;
+  gap: 0;
+  background: transparent;
+  border-bottom: 1px solid var(--bc-line);
+  letter-spacing: normal;
+}
+html[data-theme="broadcast"] .session-row1 {
+  padding: 4px 10px 3px;
+  background: var(--accent);
+}
+html[data-theme="broadcast"] .session-tag {
+  color: var(--on-accent);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+html[data-theme="broadcast"] .session-row2 {
+  padding: 3px 10px;
+  background: var(--bc-strip);
+}
+html[data-theme="broadcast"] .session-class,
+html[data-theme="broadcast"] .session-time {
+  color: var(--bc-dim);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Spaltenueberschriften */
+html[data-theme="broadcast"] #standings-root th {
+  color: var(--bc-dim);
+  font-weight: 600;
+}
+html[data-theme="broadcast"] #standings-root thead tr { border-bottom: 1px solid var(--bc-line); }
+
+/* Zeilen */
+html[data-theme="broadcast"] #standings-root tbody tr { border-bottom: 1px solid rgba(255,255,255,0.07); }
+html[data-theme="broadcast"] #standings-root tbody td { padding-top: 3px; padding-bottom: 2px; }
+html[data-theme="broadcast"] #standings-root td.pos-cell {
+  border-left-width: 4px !important;
+  font-weight: 700;
+}
+html[data-theme="broadcast"] #standings-root td.car-cell { color: var(--bc-dim); }
+html[data-theme="broadcast"] #standings-root td.name-cell,
+html[data-theme="broadcast"] #standings-root td.team-cell {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+/* Eigene Zeile: hell mit dunkler Schrift */
+html[data-theme="broadcast"] #standings-root tbody tr.me-row {
+  background: var(--bc-me-bg);
+  color: var(--bc-me-text);
+}
+html[data-theme="broadcast"] #standings-root tr.me-row td.name-cell .you-tag { color: var(--bc-me-text); font-weight: 700; }
+html[data-theme="broadcast"] #standings-root tr.me-row td.car-cell { color: #4b5563; }
+html[data-theme="broadcast"] #standings-root tr.me-row .tyre-dot { border-color: var(--bc-me-text); color: var(--bc-me-text); }
+html[data-theme="broadcast"] #standings-root tr.me-row .tyre-dot.wet { border-color: #2563eb; }
+html[data-theme="broadcast"] #standings-root tr.me-row .brand-logo { background: rgba(11,13,17,0.12); }
+/* Violett der schnellsten Runde ist auf der hellen Zeile zu blass -> dunkler */
+html[data-theme="broadcast"] #standings-root tr.me-row .fast-global { color: #a21caf; }
+
+/* Signalfarben auf der hellen eigenen Zeile abdunkeln (gleiche Bedeutung) */
+html[data-theme="broadcast"] tr.me-row .gap-positive { color: #15803d; }
+html[data-theme="broadcast"] tr.me-row .gap-negative { color: #b91c1c; }
+html[data-theme="broadcast"] #standings-root tr.me-row td[data-col="pit_status"] span { color: #b45309 !important; }
+
+/* Klassen-Kopfzeilen: Klassenfarbe bleibt (inline), nur die Schrift wird enger */
+html[data-theme="broadcast"] #standings-root tr.class-header-row td { padding-top: 4px; padding-bottom: 3px; }
+html[data-theme="broadcast"] #standings-root .class-sof { color: var(--bc-dim); }
+
+/* ════════════════ Panels ohne eigenen Kopfbalken ════════════════════
+   Fuel Calc, Digital Dash, Wind, Track Engineer, Focus Car: gleiche Kanten,
+   gleicher Grund, oben eine schmale Akzentkante als gemeinsame Signatur. */
+
+html[data-theme="broadcast"] .fuel-root,
+html[data-theme="broadcast"] .hud-container,
+html[data-theme="broadcast"] .wind-card,
+html[data-theme="broadcast"] .te-card,
+html[data-theme="broadcast"] .fc-card {
+  border-radius: 0;
+  border-top: 2px solid var(--accent);
+  background: rgba(var(--bc-panel-rgb), var(--card-bg-alpha, 0.8));
+}
+
+/* ─── Fuel Calc ─── */
+html[data-theme="broadcast"] .fuel-root .lbl {
+  color: var(--bc-dim);
+  font-weight: 600;
+}
+/* Die blauen/gelben Gruppen-Labels behalten ihre Farbe (Orientierung). */
+html[data-theme="broadcast"] .fuel-root .lbl.blue  { color: #5aa2f0; }
+html[data-theme="broadcast"] .fuel-root .lbl.amber { color: #f5c451; }
+html[data-theme="broadcast"] .fuel-root .grid-top,
+html[data-theme="broadcast"] .fuel-root .grid-mid { border-bottom-color: var(--bc-line); }
+html[data-theme="broadcast"] .fuel-root .pit-badge { border-radius: 0; }
+html[data-theme="broadcast"] .fuel-root .lap-chip.now { border-right-color: var(--bc-line); }
+
+/* ─── Digital Dash ─── */
+html[data-theme="broadcast"] .hud-container .rev .seg { border-radius: 0; }
+html[data-theme="broadcast"] .hud-container .vbar-lbl,
+html[data-theme="broadcast"] .hud-container .spd-u { color: var(--bc-dim); }
+
+/* ─── Wind / Env ─── */
+html[data-theme="broadcast"] .wind-card .wind-label,
+html[data-theme="broadcast"] .wind-card .env-label,
+html[data-theme="broadcast"] .wind-card .wet-label {
+  color: var(--bc-dim);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+html[data-theme="broadcast"] .wind-card .wind-divider { background: var(--bc-line); }
+html[data-theme="broadcast"] .wind-card .wet-bar,
+html[data-theme="broadcast"] .wind-card .wet-marker { border-radius: 0; }
+
+/* ─── Track Engineer ─── */
+html[data-theme="broadcast"] .te-card {
+  background: rgba(var(--bc-panel-rgb), var(--card-bg-alpha, 0.86));
+}
+html[data-theme="broadcast"] .te-card .te-bar,
+html[data-theme="broadcast"] .te-card .te-bar > i { border-radius: 0; }
+html[data-theme="broadcast"] .te-card .te-dot { background: var(--accent); }
+
+/* ─── Focus Car ─── */
+html[data-theme="broadcast"] .fc-card .fc-num { border-radius: 0; }
+html[data-theme="broadcast"] .fc-card .fc-clsbadge { border-radius: 0; }
+html[data-theme="broadcast"] .fc-card .fc-chip { border-radius: 0; }
+html[data-theme="broadcast"] .fc-card .fc-mlic { border-radius: 0; }
+html[data-theme="broadcast"] .fc-card .fc-live { border-radius: 0; }

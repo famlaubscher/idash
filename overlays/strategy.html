@@ -192,6 +192,8 @@
     .rbtn.plus:hover { background: rgba(90,162,240,0.30); }
     .val.rval { font-size: calc(20px * var(--font-scale, 1)); }
   </style>
+  <link rel="stylesheet" href="theme-broadcast.css">
+  <script src="theme.js"></script>
 </head>
 <body>
 <div id="strategy-wrapper" class="fuel-wrapper">
@@ -534,6 +536,7 @@
     const sig = JSON.stringify(u);
     if (sig === _uiSig) return;
     _uiSig = sig;
+    if (window.idashTheme) window.idashTheme.apply(u);   // Design + Akzentfarbe
     if (u.clock_mode && window.setClockMode) window.setClockMode(u.clock_mode);
     if (typeof u.font_scale === "number")
       document.documentElement.style.setProperty("--font-scale", u.font_scale.toFixed(3));

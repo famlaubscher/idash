@@ -83,6 +83,8 @@
     border:2px solid #fff;font-size:calc(8.5px * var(--font-scale,1));font-weight:800;color:#fff;box-sizing:border-box}
   .tyre-dot.wet{border-color:#3b82f6}
   </style>
+  <link rel="stylesheet" href="theme-broadcast.css">
+  <script src="theme.js"></script>
 </head>
 <body>
   <div id="fc-wrapper" class="fc-wrapper">
@@ -149,6 +151,7 @@
     // ── UI-Konfig (font_scale/opacity) wie bei den anderen Overlays ──
     function applyUiConfig(payload){
       const u = payload && payload.ui && payload.ui.focus_car;
+      if (u && window.idashTheme) window.idashTheme.apply(u);   // Design + Akzentfarbe
       if (u && typeof u.font_scale === 'number')
         document.documentElement.style.setProperty('--font-scale', u.font_scale.toFixed(3));
       const uiOpacity = u ? u.opacity : undefined;

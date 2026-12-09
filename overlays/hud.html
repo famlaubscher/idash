@@ -275,6 +275,8 @@
         .spd-v{ font-size: calc(23px * var(--font-scale,1)); font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.01em; }
         .spd-u{ font-size: calc(10px * var(--font-scale,1)); color:var(--dim); font-weight:600; margin-left:3px; }
     </style>
+    <link rel="stylesheet" href="theme-broadcast.css">
+    <script src="theme.js"></script>
 </head>
 <body>
     <div id="hud-wrapper" class="hud-wrapper">
@@ -629,6 +631,7 @@
         let _lastTraceSec = null;
         function applyUiConfig(d) {
             const u = d && d.ui && d.ui.hud;
+            if (u && window.idashTheme) window.idashTheme.apply(u);   // Design + Akzentfarbe
             if (u && typeof u.input_trace_sec === "number" && u.input_trace_sec !== _lastTraceSec) {
                 _lastTraceSec = u.input_trace_sec;
                 setTraceWindow(u.input_trace_sec);
