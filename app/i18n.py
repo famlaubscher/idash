@@ -146,6 +146,19 @@ _EN = {
     # ── Sonstiges ──
     "Fenstergröße ziehen": "Drag to resize",
 
+    # ── Design ──
+    "Design": "Design",
+    "Klassisch": "Classic",
+    "Akzent": "Accent",
+    "Akzentfarbe": "Accent colour",
+    "Eigene Farbe wählen": "Pick a custom colour",
+    "iDash-Orange": "iDash orange",
+    "Blau": "Blue",
+    "Grün": "Green",
+    "Gelb": "Yellow",
+    "Rot": "Red",
+    "Weiß": "White",
+
     # ── Updates ──
     "Updates": "Updates",
     "Update": "Update",

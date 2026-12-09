@@ -67,6 +67,39 @@ HF_DEFAULTS = {
 # Overlays mit Uhr/Restzeit-Auswahl (entweder/oder, Single-Choice)
 CLOCK_MODE_KEYS = {"strategy"}
 
+# ── Design der Overlays ──────────────────────────────────────────────────
+# "classic" ist das CSS in den HTML-Dateien selbst; jedes andere Design ist eine
+# Schicht darueber (overlays/theme-<name>.css, geschaltet von overlays/theme.js).
+# Gespeichert wird beides global in overlay_layout.json: "ui_theme", "ui_accent".
+THEMES = ("classic", "broadcast")
+DEFAULT_THEME = "classic"
+DEFAULT_ACCENT = "#e0623f"
+# (Farbwert, Name) — die Vorgaben im Manager
+ACCENT_PRESETS = [
+    ("#e0623f", "iDash-Orange"),
+    ("#4f97d6", "Blau"),
+    ("#37d08a", "Grün"),
+    ("#f0b429", "Gelb"),
+    ("#e24b4a", "Rot"),
+    ("#f2f4f7", "Weiß"),
+]
+
+
+def theme_for(layout):
+    """Gewaehltes Design aus dem Layout — bei Unbekanntem das klassische."""
+    name = layout.get("ui_theme") if isinstance(layout, dict) else None
+    return name if name in THEMES else DEFAULT_THEME
+
+
+def accent_for(layout):
+    """Akzentfarbe als '#rrggbb' — bei Unsinn die Standardfarbe."""
+    raw = layout.get("ui_accent") if isinstance(layout, dict) else None
+    text = str(raw or "").strip().lower()
+    if len(text) == 7 and text[0] == "#" and all(c in "0123456789abcdef" for c in text[1:]):
+        return text
+    return DEFAULT_ACCENT
+
+
 # Standings-Fenster (Zeilen oben/vor/hinter/andere Klassen)
 STANDINGS_WINDOW_DEFAULTS = {"own_top": 3, "ahead": 3, "behind": 3, "other_top": 3}
 

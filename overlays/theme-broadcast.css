@@ -1,0 +1,136 @@
+/* theme-broadcast.css — Design „Broadcast" für alle iDash-Overlays.
+ *
+ * Eine Schicht ÜBER dem klassischen CSS der einzelnen Overlays. Jede Regel
+ * beginnt mit html[data-theme="broadcast"]; ohne das Attribut greift hier
+ * nichts und das Overlay sieht aus wie immer (siehe theme.js).
+ *
+ * Idee: kantige, deckende Flächen wie eine TV-Grafik. Ein Akzentbalken oben,
+ * die eigene Zeile hell hinterlegt, schmale Schrift (Bahnschrift ist bei
+ * Windows dabei), Beschriftungen klein in Versalien, Zahlen gleich breit.
+ *
+ * Farben MIT BEDEUTUNG fasst dieses Design nicht an: Lizenz, Klassenfarbe,
+ * schnellste Runde, Abstände, Reifen, Nässe-Skala, Marken-Logos.
+ *
+ * Läuft in QtWebEngine (Chromium 83): kein flex-gap, kein inset, kein :is().
+ */
+
+html[data-theme="broadcast"] {
+  /* Akzent — setzt theme.js aus der Manager-Einstellung */
+  --accent: #e0623f;
+  --accent-rgb: 224,98,63;
+  --on-accent: #0b0d11;
+
+  --bc-font: Bahnschrift, "Segoe UI", system-ui, sans-serif;
+  --bc-panel-rgb: 11,13,17;                 /* Grundfläche; Deckkraft kommt aus --card-bg-alpha */
+  --bc-strip: rgba(255,255,255,0.045);      /* abgesetzter Streifen (Fußzeile, Gruppenkopf) */
+  --bc-line: rgba(255,255,255,0.09);        /* Trennlinie */
+  --bc-text: #f2f4f7;
+  --bc-dim: #8a93a0;                        /* Beschriftungen, Nebeninfos */
+  --bc-me-bg: #f2f4f7;                      /* eigene Zeile: hell … */
+  --bc-me-text: #0b0d11;                    /* … mit dunkler Schrift */
+}
+
+html[data-theme="broadcast"],
+html[data-theme="broadcast"] body {
+  font-family: var(--bc-font);
+  color: var(--bc-text);
+}
+
+/* ═════════════════════════════ Relative ═════════════════════════════ */
+
+html[data-theme="broadcast"] .relative-root {
+  padding: 0;
+  border-radius: 0;
+  background: rgba(var(--bc-panel-rgb), var(--card-bg-alpha, 0.78));
+  color: var(--bc-text);
+}
+/* Der Abstand zwischen Kopf, Tabelle und Fuß kam aus flex-gap — hier liegt
+   alles bündig aneinander. */
+html[data-theme="broadcast"] .relative-root > * { margin-top: 0; margin-bottom: 0; }
+html[data-theme="broadcast"] .relative-root { gap: 0; }
+
+html[data-theme="broadcast"] .table-wrapper { border-radius: 0; }
+
+/* Kopfzeile = Akzentbalken */
+html[data-theme="broadcast"] .env-bar.session-info-bar {
+  margin: 0;
+  padding: 4px 10px 3px;
+  background: var(--accent);
+  border: none;
+  color: var(--on-accent);
+}
+html[data-theme="broadcast"] .env-bar.session-info-bar .env-label,
+html[data-theme="broadcast"] .env-bar.session-info-bar .env-value {
+  color: var(--on-accent);
+  font-size: calc(12px * var(--font-scale, 1));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+html[data-theme="broadcast"] .env-bar.session-info-bar .env-sep { color: var(--on-accent); opacity: 0.35; }
+
+/* Fußzeile = abgesetzter dunkler Streifen */
+html[data-theme="broadcast"] .env-bar {
+  margin: 0;
+  padding: 4px 10px 3px;
+  background: var(--bc-strip);
+  border-top: 1px solid var(--bc-line);
+  color: var(--bc-dim);
+}
+html[data-theme="broadcast"] .env-label {
+  color: var(--bc-dim);
+  font-size: calc(11px * var(--font-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+html[data-theme="broadcast"] .env-value {
+  color: var(--bc-text);
+  font-size: calc(13px * var(--font-scale, 1));
+  font-weight: 700;
+}
+
+/* Zeilen */
+html[data-theme="broadcast"] .relative-root table { font-size: calc(14px * var(--font-scale, 1)); }
+html[data-theme="broadcast"] .relative-root tbody tr { border-bottom: 1px solid var(--bc-line); }
+html[data-theme="broadcast"] .relative-root tbody tr:last-child { border-bottom: none; }
+html[data-theme="broadcast"] .relative-root tbody td { padding-top: 4px; padding-bottom: 3px; }
+
+html[data-theme="broadcast"] .relative-root td.pos-cell {
+  border-left-width: 4px !important;        /* Klassenfarbe als satter Balken */
+  font-size: calc(15px * var(--font-scale, 1));
+  font-weight: 700;
+  color: var(--bc-text);
+}
+html[data-theme="broadcast"] .relative-root td.car-cell { color: var(--bc-dim); font-weight: 600; }
+html[data-theme="broadcast"] .relative-root td.name-cell {
+  font-size: calc(14px * var(--font-scale, 1));
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+html[data-theme="broadcast"] .relative-root td.gap-cell {
+  font-size: calc(14px * var(--font-scale, 1));
+  font-weight: 700;
+}
+
+/* Eigene Zeile: hell hinterlegt, dunkle Schrift */
+html[data-theme="broadcast"] .relative-root tbody tr.me-row {
+  background: var(--bc-me-bg);
+  box-shadow: none;
+  color: var(--bc-me-text);
+}
+html[data-theme="broadcast"] .relative-root tr.me-row td.pos-cell,
+html[data-theme="broadcast"] .relative-root tr.me-row td.name-cell span.you-tag { color: var(--bc-me-text); }
+html[data-theme="broadcast"] .relative-root tr.me-row td.name-cell span.you-tag { font-weight: 700; }
+html[data-theme="broadcast"] .relative-root tr.me-row td.car-cell { color: #4b5563; }
+html[data-theme="broadcast"] .relative-root tr.me-row .tyre-dot { border-color: var(--bc-me-text); color: var(--bc-me-text); }
+html[data-theme="broadcast"] .relative-root tr.me-row .tyre-dot.wet { border-color: #2563eb; }
+html[data-theme="broadcast"] .relative-root tr.me-row td[data-col="pit_status"] span { color: #b45309 !important; }
+html[data-theme="broadcast"] .relative-root tr.me-row .brand-logo { background: rgba(11,13,17,0.12); }
+
+/* Kleinteile: kantig statt rund — die Farben bleiben */
+html[data-theme="broadcast"] .lic-badge { border-radius: 0; height: 18px; padding: 1px 6px 0; }
+html[data-theme="broadcast"] .brand-logo { border-radius: 0; }
+html[data-theme="broadcast"] .wet-box { border-radius: 0; }
+html[data-theme="broadcast"] .relative-root .empty-row td { color: var(--bc-dim); }

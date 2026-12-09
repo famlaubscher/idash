@@ -20,7 +20,7 @@ from PyQt5.QtWidgets import (
     QButtonGroup, QLabel, QSlider, QFrame, QSizePolicy,
     QScrollArea, QListWidget, QListWidgetItem, QAbstractItemView,
     QMessageBox, QSizeGrip, QMenu, QComboBox, QLineEdit,
-    QGraphicsDropShadowEffect, QStackedWidget, QProgressDialog,
+    QGraphicsDropShadowEffect, QStackedWidget, QProgressDialog, QColorDialog,
 )
 from PyQt5.QtWebEngineWidgets import QWebEngineView, QWebEngineScript, QWebEngineSettings
 from PyQt5.QtSvg import QSvgRenderer
@@ -66,7 +66,8 @@ TEAM_HISTORY_PATH = os.path.join(os.path.dirname(LAYOUT_PATH), "team_history.jso
 # Telemetrie-Server dieselben Defaults braucht (er baut payload["ui"]) und
 # overlay_manager nicht importieren kann (zoege PyQt hoch).
 from overlay_defs import (COLUMN_DEFS, HF_DEFAULTS, CLOCK_MODE_KEYS,  # noqa: F401
-                         columns_for, column_order_for)
+                         columns_for, column_order_for,
+                         THEMES, ACCENT_PRESETS, theme_for, accent_for)
 
 # Frei konfigurierbare Header-/Footer-Felder (Scalar-Werte). Keys müssen mit
 # dem FIELD_REGISTRY im Overlay (relative.html) übereinstimmen.
@@ -412,6 +413,26 @@ QPushButton#FilterBtn[active=true] {{
     background: {t['raise']};
     color: {t['t1']};
 }}
+
+/* Design-Umschalter (Klassisch / Broadcast) und Akzent-Farbfelder */
+QFrame#SegTabs {{
+    background: {t['panel2']};
+    border: 1px solid {t['border']};
+    border-radius: 9px;
+}}
+QPushButton#SegBtn {{
+    background: transparent; border: none; border-radius: 6px;
+    padding: 3px 10px; font-size: 8.5pt; font-weight: 600;
+    color: {t['t2']};
+}}
+QPushButton#SegBtn:hover {{ color: {t['t1']}; }}
+QPushButton#SegBtn[active=true] {{ background: {t['raise']}; color: {t['t1']}; }}
+QPushButton#AccentMore {{
+    background: {t['panel2']}; border: 1px solid {t['border']}; border-radius: 5px;
+    color: {t['t2']}; font-size: 8pt; font-weight: 700;
+    min-width: 20px; max-width: 20px; min-height: 18px; max-height: 18px; padding: 0;
+}}
+QPushButton#AccentMore:hover {{ color: {t['t1']}; border-color: {t['border2']}; }}
 
 /* Overlay rows */
 QFrame#OverlayRow {{
@@ -1582,6 +1603,58 @@ class OverlayManager(QWidget):
         self.slider_global_opacity.valueChanged.connect(self.on_global_opacity_changed)
         op_sl_hl.addWidget(self.slider_global_opacity)
         fvl.addWidget(op_sl_row)
+
+        # Design aller Overlays: klassisch oder Broadcast (jederzeit zurueckschaltbar)
+        th_row = QFrame()
+        th_row.setObjectName("GlobalRow")
+        th_hl = QHBoxLayout(th_row)
+        th_hl.setContentsMargins(16, 6, 16, 2)
+        th_hl.setSpacing(8)
+        th_lbl = QLabel(tr("Design"))
+        th_lbl.setObjectName("GlobalLabel")
+        th_hl.addWidget(th_lbl, 1)
+        seg = QFrame()
+        seg.setObjectName("SegTabs")
+        seg_hl = QHBoxLayout(seg)
+        seg_hl.setContentsMargins(2, 2, 2, 2)
+        seg_hl.setSpacing(2)
+        self._theme_btns = {}
+        for name, label in (("classic", tr("Klassisch")), ("broadcast", "Broadcast")):
+            btn = QPushButton(label)
+            btn.setObjectName("SegBtn")
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.clicked.connect(lambda _=False, n=name: self._set_theme(n))
+            self._theme_btns[name] = btn
+            seg_hl.addWidget(btn)
+        th_hl.addWidget(seg)
+        fvl.addWidget(th_row)
+
+        # Akzentfarbe (Kopfbalken, Hervorhebungen) — wirkt im Broadcast-Design
+        self._accent_row = QFrame()
+        self._accent_row.setObjectName("GlobalRow")
+        ac_hl = QHBoxLayout(self._accent_row)
+        ac_hl.setContentsMargins(16, 4, 16, 6)
+        ac_hl.setSpacing(5)
+        ac_lbl = QLabel(tr("Akzent"))
+        ac_lbl.setObjectName("GlobalLabel")
+        ac_hl.addWidget(ac_lbl, 1)
+        self._accent_btns = {}
+        for color, name in ACCENT_PRESETS:
+            sw = QPushButton()
+            sw.setFixedSize(18, 18)
+            sw.setCursor(Qt.PointingHandCursor)
+            sw.setToolTip(tr(name))
+            sw.clicked.connect(lambda _=False, c=color: self._set_accent(c))
+            self._accent_btns[color] = sw
+            ac_hl.addWidget(sw)
+        more = QPushButton("…")
+        more.setObjectName("AccentMore")
+        more.setCursor(Qt.PointingHandCursor)
+        more.setToolTip(tr("Eigene Farbe wählen"))
+        more.clicked.connect(self._pick_accent)
+        ac_hl.addWidget(more)
+        fvl.addWidget(self._accent_row)
+        self._refresh_theme_controls()
 
         div2 = QFrame()
         div2.setObjectName("LeftDivider")
@@ -2884,6 +2957,7 @@ class OverlayManager(QWidget):
                       f"{json.dumps({'ownTop':ot,'ahead':a,'behind':b,'otherTop':xt})});")
         fscale = self._get_fontsize_index(key) / 10.0
         js.append(f"document.documentElement.style.setProperty('--font-scale','{fscale:.3f}');")
+        js.insert(0, self._theme_js())
         self._preview_webview.page().runJavaScript("\n".join(js))
         self._preview_webview.page().runJavaScript(
             f"document.documentElement.style.setProperty('--card-bg-alpha','{self._get_overlay_opacity(key):.3f}');"
@@ -3085,6 +3159,7 @@ class OverlayManager(QWidget):
             )
 
     def _on_overlay_loaded(self, key):
+        self._push_theme(key)
         self._push_columns_to_overlay(key)
         self._push_visibility_mode(key)
         self._push_clock_mode(key)
@@ -3183,7 +3258,17 @@ class OverlayManager(QWidget):
             tmp = self.layout_path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(self.layout_state, f, indent=2, sort_keys=True)
-            os.replace(tmp, self.layout_path)
+            # Windows verweigert os.replace gelegentlich kurz (Virenscanner oder
+            # der Server-Thread liest die Datei gerade) — dann knapp warten und
+            # noch einmal, statt die Einstellung zu verlieren.
+            for attempt in range(3):
+                try:
+                    os.replace(tmp, self.layout_path)
+                    return
+                except PermissionError:
+                    if attempt == 2:
+                        raise
+                    time.sleep(0.05 * (attempt + 1))
         except Exception as e:
             print("Konnte overlay_layout.json nicht schreiben:", e)
 
@@ -3758,6 +3843,59 @@ class OverlayManager(QWidget):
             return
         # Die neue EXE wartet jetzt auf unser Prozessende und tauscht dann.
         QApplication.instance().quit()
+
+    # ── Design + Akzentfarbe ──────────────────────────────────
+    #
+    # Global fuer alle Overlays. Gespeichert im Layout ("ui_theme", "ui_accent");
+    # der Server schickt beides im Payload mit (OBS), die eigenen Fenster und die
+    # Vorschau bekommen es zusaetzlich sofort per JavaScript.
+
+    def _theme_js(self):
+        theme, accent = theme_for(self.layout_state), accent_for(self.layout_state)
+        return f"if(window.setTheme)window.setTheme('{theme}','{accent}');"
+
+    def _push_theme(self, key=None):
+        """Design an ein Overlay-Fenster schicken (key) oder an alle + Vorschau."""
+        js = self._theme_js()
+        keys = [key] if key else [k for k, *_ in self.OVERLAYS]
+        for k in keys:
+            win = getattr(self, f"{k}_overlay", None)
+            if win and getattr(win, "webview", None):
+                win.webview.page().runJavaScript(js)
+        if key is None and self._preview_webview:
+            self._preview_webview.page().runJavaScript(js)
+
+    def _refresh_theme_controls(self):
+        theme, accent = theme_for(self.layout_state), accent_for(self.layout_state)
+        for name, btn in self._theme_btns.items():
+            btn.setProperty("active", name == theme)
+            btn.style().unpolish(btn)
+            btn.style().polish(btn)
+        for color, sw in self._accent_btns.items():
+            ring = "#ffffff" if color == accent else "transparent"
+            sw.setStyleSheet(f"QPushButton {{ background: {color}; border: 2px solid {ring}; border-radius: 5px; }}")
+        # Die Akzentfarbe gibt es nur im Broadcast-Design.
+        self._accent_row.setEnabled(theme != "classic")
+
+    def _set_theme(self, name):
+        if name not in THEMES:
+            return
+        self.layout_state["ui_theme"] = name
+        self._save_layout_state()
+        self._refresh_theme_controls()
+        self._push_theme()
+
+    def _set_accent(self, color):
+        self.layout_state["ui_accent"] = color
+        self.layout_state["ui_accent"] = accent_for(self.layout_state)   # prueft den Wert
+        self._save_layout_state()
+        self._refresh_theme_controls()
+        self._push_theme()
+
+    def _pick_accent(self):
+        chosen = QColorDialog.getColor(QColor(accent_for(self.layout_state)), self, tr("Akzentfarbe"))
+        if chosen.isValid():
+            self._set_accent(chosen.name())
 
     # ── Global settings ───────────────────────────────────────
 

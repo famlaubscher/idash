@@ -424,6 +424,8 @@
     background: transparent;
   }
   </style>
+  <link rel="stylesheet" href="theme-broadcast.css">
+  <script src="theme.js"></script>
 
 </head>
 <body>
@@ -1088,6 +1090,7 @@
       const sig = JSON.stringify(u);
       if (sig === _uiSig) return;
       _uiSig = sig;
+      if (window.idashTheme) window.idashTheme.apply(u);   // Design + Akzentfarbe
       if (u.columns       && window.setColumns)       window.setColumns(u.columns);
       if (u.col_order     && window.setColumnOrder)   window.setColumnOrder(u.col_order);
       if (u.header_fields && window.setHeaderFields)  window.setHeaderFields(u.header_fields);

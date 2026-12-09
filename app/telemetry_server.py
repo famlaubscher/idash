@@ -20,7 +20,7 @@ from strategy_helper import StrategyHelper
 from hud_builder import HudBuilder
 from relative_builder import RelativeBuilder
 from overlay_defs import (COLUMN_DEFS, HF_DEFAULTS, STANDINGS_WINDOW_DEFAULTS,
-                          columns_for, column_order_for)
+                          columns_for, column_order_for, theme_for, accent_for)
 from session_builder import SessionInfoBuilder
 from standings_builder import StandingsBuilder
 from env_builder import WindBuilder, EnvBuilder
@@ -141,9 +141,10 @@ def _read_ui_config() -> dict:
         per_opacity = _sec("overlay_opacity")
         trace_sec = _sec("input_trace_sec")   # HUD: Dauer des Input-Verlaufs (s)
         global_opacity = _to_number(data.get("opacity", 0.9), 0.9)
+        theme, accent = theme_for(data), accent_for(data)   # gilt fuer alle Overlays
 
         for key in _UI_KEYS:
-            cfg: dict = {}
+            cfg: dict = {"theme": theme, "accent": accent}
             # Nur Overlays mit definierten Spalten bekommen columns/col_order —
             # sonst reichten wir eine fremde Teil-Map durch (z.B. strategy, das
             # gar keine COLUMN_DEFS hat, aber einen columns-Block speichert).
@@ -1262,7 +1263,13 @@ class TelemetryServer:
                 self._last_session_num = None
                 self._last_sub_session = None
 
-                # Payload für Disconnected-Zustand
+                # Payload für Disconnected-Zustand. Die Overlay-Konfiguration
+                # (Spalten, Schriftgröße, Deckkraft, Design) fährt trotzdem mit:
+                # eine OBS-Browserquelle soll schon VOR dem iRacing-Start richtig
+                # aussehen, nicht erst mit dem ersten Live-Payload.
+                if self._seq % 5 == 0 or not self._cached_ui:
+                    self._cached_ui = _read_ui_config()
+                    self._cached_opacity = _read_opacity()
                 payload = {
                     "connected": False,
                     "relative": [],
@@ -1275,6 +1282,8 @@ class TelemetryServer:
                     "track_wetness": None,
                     "strategy": {},
                     "track_engineer": self._track_engineer.status(),
+                    "card_bg_alpha": self._cached_opacity,
+                    "ui": self._cached_ui,
                     "seq": self._seq,
                 }
 
