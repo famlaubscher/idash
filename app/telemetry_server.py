@@ -14,6 +14,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(na
 logger = logging.getLogger(__name__)
 
 import irsdk
+import irsdk_fix  # noqa: F401 — DriverInfo-Crash bei leeren Namen (pyirsdk 1.3.5)
 from websockets.server import serve
 
 from strategy_helper import StrategyHelper

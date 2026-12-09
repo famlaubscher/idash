@@ -47,6 +47,7 @@ except ImportError:  # pragma: no cover
 
 try:
     import irsdk
+    import irsdk_fix  # noqa: F401 — DriverInfo-Crash bei leeren Namen (pyirsdk 1.3.5)
 except ImportError:
     irsdk = None
 
