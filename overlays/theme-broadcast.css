@@ -139,8 +139,14 @@ html[data-theme="broadcast"] .relative-root .empty-row td { color: var(--bc-dim)
 
 html[data-theme="broadcast"] .standings-wrapper {
   border-radius: 0;
-  background: rgba(var(--bc-panel-rgb), var(--card-bg-alpha, 0.8));
   color: var(--bc-text);
+}
+/* Die Karte selbst ist .overlay-root (der Wrapper ist nur Positionier-Hülle):
+   Panelfarbe und eckige Form gehören hierhin, sonst blitzt an den runden
+   Ecken der Wrapper durch. */
+html[data-theme="broadcast"] .overlay-root {
+  border-radius: 0;
+  background: rgba(var(--bc-panel-rgb), var(--card-bg-alpha, 0.8));
 }
 
 /* Session-Kopf = Akzentbalken (Zeile 1), darunter Klassen/Autos abgesetzt */
